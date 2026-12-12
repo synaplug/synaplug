@@ -16,10 +16,10 @@ connection test, model probing, image generation and editing) and the `design.mo
 
 ## Project status
 
-The protocol is published as the `@synaplug/protocol` package. This repository contains no
-connector SDK and no reference host.
+The protocol is published as the `@synaplug/protocol` package. The [connector SDK](packages/sdk)
+is available in this workspace.
 
-## The package
+## The protocol package
 
 [`@synaplug/protocol`](packages/protocol) holds the reference definition of the protocol:
 

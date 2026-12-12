@@ -8,6 +8,10 @@ of the protocol is described in [GOVERNANCE.md](GOVERNANCE.md#compatibility-rule
 
 ## [Unreleased]
 
+### Added
+
+- `@synaplug/sdk` provides a connector runtime and a separate `@synaplug/sdk/pack` entry point.
+
 ## [1.1.0] - 2026-12-08
 
 First public release of the Synaplug protocol, as the `@synaplug/protocol` package. It
