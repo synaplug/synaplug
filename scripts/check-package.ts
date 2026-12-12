@@ -19,10 +19,11 @@
  * Usage:
  *
  *     node scripts/check-package.ts                  # pack with pnpm into a temporary directory
- *     node scripts/check-package.ts --tarball <file> # check an existing archive
+ *     node scripts/check-package.ts --package sdk --tarball <file> # check an SDK archive
+ *     node scripts/check-package.ts --tarball <file> # defaults to the protocol
  *     node scripts/check-package.ts --release        # also require the fields a release needs
  *
- * `--release` also requires a `repository.url` that names a GitHub repository
+ * `--release` also requires the Synaplug repository URL and package directory
  * (npm checks it against the workflow that publishes with provenance), and that
  * no file of the archive holds the `<github-owner>` placeholder.
  *
@@ -36,9 +37,9 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
+import { packageOptions } from './package-options.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const libraries = ['protocol', 'sdk', 'host'];
 
 /** Top-level files of the archive, and the directories whose whole contents are expected. */
 const ALLOWED_FILES = ['package.json', 'README.md', 'LICENSE'];
@@ -135,11 +136,6 @@ function typedEntryPoints(exports: unknown): string[] {
     .map(([subpath]) => subpath);
 }
 
-function repositoryUrl(manifest: PackageJson): string | undefined {
-  const repository = manifest.repository;
-  return typeof repository === 'string' ? repository : repository?.url;
-}
-
 function checkContents(files: Map<string, Buffer>, release: boolean, library: string): string[] {
   const packageDir = path.join(root, 'packages', library);
   const PACKAGE_NAME = '@synaplug/' + library;
@@ -215,10 +211,11 @@ function checkContents(files: Map<string, Buffer>, release: boolean, library: st
   }
 
   if (release) {
-    const url = repositoryUrl(manifest);
-    if (url === undefined || url === '') problems.push('package.json: repository.url is missing');
-    else if (!/^(?:git\+)?https:\/\/github\.com\/[\w.-]+\/[\w.-]+?(?:\.git)?$/.test(url))
-      problems.push(`package.json: repository.url "${url}" does not name a GitHub repository`);
+    const repo = manifest.repository;
+    if (typeof repo !== 'object' || repo?.url !== 'git+https://github.com/synaplug/synaplug.git')
+      problems.push('package.json: expected the Synaplug repository URL');
+    if (typeof repo !== 'object' || repo?.directory !== 'packages/' + library)
+      problems.push('package.json: expected repository.directory to be packages/' + library);
     for (const [name, data] of files) {
       if (data.includes(OWNER_PLACEHOLDER))
         problems.push(`${name}: still holds the ${OWNER_PLACEHOLDER} placeholder`);
@@ -288,27 +285,13 @@ function binOf(packageName: string, command: string): string {
 
 // ── Main ──────────────────────────────────────────────────────────────────────
 
-function check(library: string): number {
+function check(library: string, release: boolean, archive?: string): number {
   const packageDir = path.join(root, 'packages', library);
-  const args = process.argv.slice(2);
-  const release = args.includes('--release');
-  const tarballIndex = args.indexOf('--tarball');
-  const unknown = args.filter(
-    (arg, index) =>
-      arg !== '--release' &&
-      arg !== '--tarball' &&
-      (tarballIndex === -1 || index !== tarballIndex + 1),
-  );
-  if (unknown.length > 0 || (tarballIndex !== -1 && args[tarballIndex + 1] === undefined)) {
-    console.error('Usage: node scripts/check-package.ts [--tarball <file>] [--release]');
-    return 2;
-  }
-
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'synaplug-pack-'));
   try {
     let tarball: string;
-    if (tarballIndex !== -1) {
-      tarball = path.resolve(args[tarballIndex + 1]);
+    if (archive !== undefined) {
+      tarball = path.resolve(archive);
     } else {
       if (parentPnpm() === undefined && !onPath('pnpm')) {
         console.error(
@@ -366,11 +349,22 @@ function check(library: string): number {
   }
 }
 
-// An explicit release archive still belongs to the protocol release workflow.
-for (const library of process.argv.includes('--tarball') ? ['protocol'] : libraries) {
-  const result = check(library);
-  if (result !== 0) {
-    process.exitCode = result;
-    break;
+function main(): number {
+  let options;
+  try {
+    options = packageOptions(process.argv.slice(2));
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    console.error(
+      'Usage: node scripts/check-package.ts [--package protocol|sdk|host] [--tarball <file>] [--release]',
+    );
+    return 2;
   }
+  for (const library of options.libraries) {
+    const result = check(library, options.release, options.tarball);
+    if (result !== 0) return result;
+  }
+  return 0;
 }
+
+process.exitCode = main();
