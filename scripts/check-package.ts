@@ -38,7 +38,7 @@ import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const libraries = ['protocol', 'sdk'];
+const libraries = ['protocol', 'sdk', 'host'];
 
 /** Top-level files of the archive, and the directories whose whole contents are expected. */
 const ALLOWED_FILES = ['package.json', 'README.md', 'LICENSE'];

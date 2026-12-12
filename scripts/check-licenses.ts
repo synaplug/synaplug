@@ -18,7 +18,7 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const libraries = ['protocol', 'sdk'];
+const libraries = ['protocol', 'sdk', 'host'];
 
 /** The licenses a runtime dependency may have (SPDX identifiers). */
 const ALLOWED = new Set(['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', '0BSD']);
