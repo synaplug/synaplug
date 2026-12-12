@@ -46,7 +46,7 @@ workspace; `lint`, `format` and `format:check` cover the whole repository at onc
 | `pnpm lint`         | Runs ESLint.                                        |
 | `pnpm format`       | Formats the repository with Prettier.               |
 | `pnpm format:check` | Checks the formatting without writing.              |
-| `pnpm test`         | Runs the tests (Vitest).                            |
+| `pnpm test`         | Runs package and tooling tests.                     |
 
 The JSON Schema files of `packages/protocol/schemas/` are generated from the zod schemas:
 
@@ -138,6 +138,27 @@ otherwise have the right to submit it under the project's license.
 - Use neutral example values: `acme.llm`, `example.org`, `test-host`. Never put a real person's
   name, an email address, a local path or a secret in the code, the tests or the documentation.
 - A maintainer merges the pull request once the checks pass and a code owner has approved it.
+
+## Release one package
+
+Use [Release](https://github.com/synaplug/synaplug/actions/workflows/release.yml) on `main`. Each run handles one package.
+The SDK and host require a published version of `@synaplug/protocol` in their peer range.
+They can ship independently.
+
+1. Check the version in `packages/<library>/package.json` and confirm that it is unused on npm.
+   Choose `protocol`, `sdk` or `host` and enter the exact version, without a leading `v`.
+2. Run with the default `dry-run` mode. Review the CI results, archive contents, tag and SHA-256.
+   Download the `package` artifact to test it in a separate project. The simulation runs offline
+   without publication credentials, so it cannot verify npm permissions or version availability.
+3. For a first publication, check that the protected `npm` environment has an `NPM_TOKEN`
+   allowed to create the package under the scope. For later releases, configure
+   [trusted publishing](https://docs.npmjs.com/trusted-publishers/) for each package with
+   this repository, `release.yml` and the `npm` environment.
+4. To publish, start a new run with `publish` and the same inputs on the reviewed commit.
+   This run builds a fresh archive. Check the commit, package, version, tag and checksum
+   again before approving the `npm` deployment. Investigate any difference from the dry run.
+5. The publish job verifies the checksum and publishes with provenance. Stable versions use
+   `latest` and prereleases use `next`. Verify the version, tag and provenance on npm.
 
 ## Questions
 
