@@ -1,6 +1,6 @@
 /**
- * `pnpm package:check`: packs `@synaplug/protocol` as it would be published
- * and checks the archive.
+ * `pnpm package:check`: packs each workspace library as it would be published
+ * and checks its archive. Only the protocol includes schemas.
  *
  * - The archive holds `package.json`, `README.md`, `LICENSE`, `dist/` and
  *   `schemas/`, and nothing else: no source map, no test, no build info. Every
@@ -38,12 +38,10 @@ import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const packageDir = path.join(root, 'packages', 'protocol');
-const PACKAGE_NAME = '@synaplug/protocol';
+const libraries = ['protocol', 'sdk'];
 
 /** Top-level files of the archive, and the directories whose whole contents are expected. */
 const ALLOWED_FILES = ['package.json', 'README.md', 'LICENSE'];
-const ALLOWED_DIRS = ['dist/', 'schemas/'];
 
 /** Lifecycle scripts that npm runs when the package is installed. */
 const INSTALL_SCRIPTS = ['preinstall', 'install', 'postinstall', 'prepare'];
@@ -142,7 +140,10 @@ function repositoryUrl(manifest: PackageJson): string | undefined {
   return typeof repository === 'string' ? repository : repository?.url;
 }
 
-function checkContents(files: Map<string, Buffer>, release: boolean): string[] {
+function checkContents(files: Map<string, Buffer>, release: boolean, library: string): string[] {
+  const packageDir = path.join(root, 'packages', library);
+  const PACKAGE_NAME = '@synaplug/' + library;
+  const ALLOWED_DIRS = library === 'protocol' ? ['dist/', 'schemas/'] : ['dist/'];
   const problems: string[] = [];
   const names: string[] = [];
   for (const name of files.keys()) {
@@ -167,9 +168,12 @@ function checkContents(files: Map<string, Buffer>, release: boolean): string[] {
     if (!names.some((name) => name.startsWith(dir))) problems.push(`${dir}: missing or empty`);
   }
 
-  const committedSchemas = fs
-    .readdirSync(path.join(packageDir, 'schemas'))
-    .filter((name) => name.endsWith('.schema.json'));
+  const committedSchemas =
+    library === 'protocol'
+      ? fs
+          .readdirSync(path.join(packageDir, 'schemas'))
+          .filter((name) => name.endsWith('.schema.json'))
+      : [];
   for (const name of committedSchemas) {
     if (!names.includes(`schemas/${name}`)) problems.push(`schemas/${name}: missing`);
   }
@@ -284,7 +288,8 @@ function binOf(packageName: string, command: string): string {
 
 // ── Main ──────────────────────────────────────────────────────────────────────
 
-function main(): number {
+function check(library: string): number {
+  const packageDir = path.join(root, 'packages', library);
   const args = process.argv.slice(2);
   const release = args.includes('--release');
   const tarballIndex = args.indexOf('--tarball');
@@ -326,7 +331,7 @@ function main(): number {
     }
 
     const { files, problems: entryProblems } = readTarball(tarball);
-    const problems = [...entryProblems, ...checkContents(files, release)];
+    const problems = [...entryProblems, ...checkContents(files, release, library)];
     console.log(`package:check: ${path.basename(tarball)}, ${files.size} files.`);
     if (problems.length > 0) {
       console.error(problems.join('\n'));
@@ -361,4 +366,11 @@ function main(): number {
   }
 }
 
-process.exitCode = main();
+// An explicit release archive still belongs to the protocol release workflow.
+for (const library of process.argv.includes('--tarball') ? ['protocol'] : libraries) {
+  const result = check(library);
+  if (result !== 0) {
+    process.exitCode = result;
+    break;
+  }
+}

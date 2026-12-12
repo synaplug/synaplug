@@ -1,9 +1,9 @@
 /**
  * `pnpm licenses:check`: checks the licenses of the runtime dependencies of
- * the published package, `@synaplug/protocol`.
+ * every library under packages/.
  *
  * The runtime dependencies are the `dependencies`, `peerDependencies` and
- * `optionalDependencies` of `packages/protocol/package.json`, and theirs,
+ * `optionalDependencies` of each package manifest, and theirs,
  * recursively, as installed in `node_modules`. Development dependencies are
  * not shipped and are not checked. A package passes when its `license` field
  * is one of the permissive licenses below, or an SPDX expression of them
@@ -18,7 +18,7 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const packageDir = path.join(root, 'packages', 'protocol');
+const libraries = ['protocol', 'sdk'];
 
 /** The licenses a runtime dependency may have (SPDX identifiers). */
 const ALLOWED = new Set(['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', '0BSD']);
@@ -93,7 +93,8 @@ function runtimeEdges(manifest: PackageJson): Edge[] {
   return edges;
 }
 
-function main(): number {
+function check(library: string): number {
+  const packageDir = path.join(root, 'packages', library);
   const problems: string[] = [];
   const seen = new Map<string, { id: string; license: string | null }>();
   const queue: Array<{ dir: string; via: string }> = [];
@@ -136,4 +137,4 @@ function main(): number {
   return 0;
 }
 
-process.exitCode = main();
+for (const library of libraries) if (check(library) !== 0) process.exitCode = 1;
