@@ -17,7 +17,7 @@ connection test, model probing, image generation and editing) and the `design.mo
 ## Project status
 
 The protocol is published as the `@synaplug/protocol` package. The [connector SDK](packages/sdk)
-is available in this workspace.
+and [Node.js host](packages/host) are available in this workspace.
 
 ## The protocol package
 
