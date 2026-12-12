@@ -10,6 +10,7 @@ By taking part in this project you agree to follow its [code of conduct](CODE_OF
 | Path                        | Contents                                                                 |
 | --------------------------- | ------------------------------------------------------------------------ |
 | `packages/protocol`         | The `@synaplug/protocol` package: the source of truth for the protocol.  |
+| `packages/sdk`              | Node.js connector runtime and package builder.                           |
 | `packages/protocol/src`     | The zod schemas, the reference peer, the manifest and the feed format.   |
 | `packages/protocol/test`    | The tests, including the frozen copies of the protocol (`test/frozen/`). |
 | `packages/protocol/schemas` | The JSON Schema files generated from the zod schemas.                    |

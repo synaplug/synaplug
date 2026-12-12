@@ -15,9 +15,8 @@ connector and the host from these guides against each other.
 ## Only the protocol package
 
 The examples depend on [`@synaplug/protocol`](../../packages/protocol) and on `zod`, its peer
-dependency, and on nothing else at run time. There is no connector SDK and no reference host
-in this repository: everything an SDK or a host would do for you is written out in the example, in a few lines,
-with the schemas and the reference peer (`RpcPeer`) of the package.
+dependency, and on nothing else at run time. The examples spell out the protocol operations with the reference peer (`RpcPeer`).
+See also the [SDK guide](../../packages/sdk) for the connector runtime.
 
 ## Not the real transport
 
