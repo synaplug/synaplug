@@ -1,4 +1,4 @@
-# Publishes @synaplug/protocol to npm, with provenance. It only runs when a
+# Publishes one Synaplug package to npm, with provenance. It only runs when a
 # maintainer starts it by hand (Actions > Release > Run workflow) on main.
 # It runs the whole CI first, builds and checks the archive in a job without
 # any credential, then publishes that archive from the protected `npm`
@@ -10,12 +10,24 @@
 # environment (a first publication of the package needs one).
 
 name: Release
+run-name: ${{ inputs.mode }} @synaplug/${{ inputs.library }}@${{ inputs.version }}
 
 on:
   workflow_dispatch:
     inputs:
+      library:
+        description: Package under @synaplug
+        required: true
+        type: choice
+        options: [protocol, sdk, host]
+      mode:
+        description: Choose publish only after reviewing a dry run.
+        required: true
+        type: choice
+        default: dry-run
+        options: [dry-run, publish]
       version:
-        description: The version to publish. It must equal the version of packages/protocol/package.json.
+        description: Exact version in the selected package.json
         required: true
         type: string
 
@@ -32,16 +44,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Require the main branch and a version number
+      - name: Validate the branch, package, mode and version
         env:
           REF: ${{ github.ref }}
+          LIBRARY: ${{ inputs.library }}
+          MODE: ${{ inputs.mode }}
           VERSION: ${{ inputs.version }}
         run: |
           if [ "${REF}" != "refs/heads/main" ]; then
             echo "::error::Releases are published from main only, not from ${REF}."
             exit 1
           fi
-          if ! printf '%s' "${VERSION}" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+          case "${LIBRARY}" in
+            protocol|sdk|host) ;;
+            *) echo "::error::Unknown package."; exit 1 ;;
+          esac
+          case "${MODE}" in
+            dry-run|publish) ;;
+            *) echo "::error::Unknown release mode."; exit 1 ;;
+          esac
+          if [[ ! "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
             echo "::error::The version input is not a version number (MAJOR.MINOR.PATCH[-PRERELEASE])."
             exit 1
           fi
@@ -64,7 +86,9 @@ jobs:
       contents: read
     env:
       VERSION: ${{ inputs.version }}
+      LIBRARY: ${{ inputs.library }}
     outputs:
+      tag: ${{ steps.archive.outputs.tag }}
       archive: ${{ steps.archive.outputs.name }}
       sha256: ${{ steps.archive.outputs.sha256 }}
       node-version: ${{ steps.archive.outputs.node-version }}
@@ -87,29 +111,40 @@ jobs:
 
       - name: Check the requested version
         run: |
-          actual="$(node -p "require('./packages/protocol/package.json').version")"
+          actual="$(node -p "require('./packages/' + process.env.LIBRARY + '/package.json').version")"
           if [ "${actual}" != "${VERSION}" ]; then
-            echo "::error::packages/protocol/package.json has version ${actual}, not ${VERSION}."
+            echo "::error::packages/${LIBRARY}/package.json has version ${actual}, not ${VERSION}."
             exit 1
           fi
 
       - name: Install the dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build the protocol types for the SDK and host
+        if: inputs.library != 'protocol'
+        run: pnpm --filter @synaplug/protocol run build
+
       - name: Pack the package
-        run: pnpm --filter @synaplug/protocol pack --pack-destination "${RUNNER_TEMP}/package"
+        run: pnpm --filter "@synaplug/${LIBRARY}" pack --pack-destination "${RUNNER_TEMP}/package"
 
       - name: Check the archive
         run: >-
           node --disable-warning=ExperimentalWarning scripts/check-package.ts --release
-          --tarball "${RUNNER_TEMP}/package/synaplug-protocol-${VERSION}.tgz"
+          --package "${LIBRARY}" --tarball "${RUNNER_TEMP}/package/synaplug-${LIBRARY}-${VERSION}.tgz"
 
-      - name: Record the archive
+      - name: Simulate publication and record the archive
         id: archive
         run: |
-          name="synaplug-protocol-${VERSION}.tgz"
-          sha256="$(sha256sum "${RUNNER_TEMP}/package/${name}" | cut -d ' ' -f 1)"
+          name="synaplug-${LIBRARY}-${VERSION}.tgz"
+          tag=latest
+          case "${VERSION}" in *-*) tag=next ;; esac
+          file="${RUNNER_TEMP}/package/${name}"
+          npm publish "${file}" --dry-run --offline --access public --tag "${tag}"
+          digest="$(sha256sum "${file}")"
+          sha256="${digest%% *}"
+          echo "Archive ${name} (tag ${tag}) — SHA-256 ${sha256}" >> "${GITHUB_STEP_SUMMARY}"
           {
+            echo "tag=${tag}"
             echo "name=${name}"
             echo "sha256=${sha256}"
             echo "node-version=$(tr -d '[:space:]' < .node-version)"
@@ -126,18 +161,19 @@ jobs:
   publish:
     name: Publish to npm
     needs: build
+    if: inputs.mode == 'publish'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
       name: npm
-      url: https://www.npmjs.com/package/@synaplug/protocol
+      url: https://www.npmjs.com/package/@synaplug/${{ inputs.library }}
     # The only job with an OIDC token. It installs nothing and runs no code of
     # the repository: it publishes the archive of the build job.
     permissions:
       contents: read
       id-token: write # for the provenance statement and trusted publishing
     env:
-      VERSION: ${{ inputs.version }}
+      TAG: ${{ needs.build.outputs.tag }}
       ARCHIVE: ${{ needs.build.outputs.archive }}
       SHA256: ${{ needs.build.outputs.sha256 }}
     steps:
@@ -161,8 +197,6 @@ jobs:
       - name: Publish
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          tag=latest
-          case "${VERSION}" in *-*) tag=next ;; esac
-          npm publish "${RUNNER_TEMP}/package/${ARCHIVE}" \
-            --provenance --access public --tag "${tag}"
+        run: >-
+          npm publish "${RUNNER_TEMP}/package/${ARCHIVE}"
+          --provenance --access public --tag "${TAG}"
