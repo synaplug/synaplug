@@ -83,6 +83,47 @@ beforeAll(async () => {
   }
 }, 20000);
 
+test('carries per-field evidence and a correlated tool reply through both peers', async () => {
+  const session = await openConnector(zip, policy);
+  try {
+    const { models } = await session.call('ai.listModels', { connectionId });
+    expect(models[0]).toMatchObject({
+      sources: { contextWindow: 'default', maxOutput: 'detected', vision: 'declared' },
+      extraSources: { text: 'declared' },
+    });
+    const query = {
+      ...params('lookup'),
+      request: {
+        ...request,
+        tools: [{ name: 'lookup', description: 'Look up a term', inputSchema: { type: 'object' } }],
+      },
+    };
+    const call = await session.call('ai.chat', query);
+    expect(call.content).toEqual([
+      { type: 'tool_use', id: 'step-1', name: 'lookup', input: { term: 'demo' } },
+    ]);
+    for (const denied of [true, false]) {
+      const result = await session.call('ai.chat', {
+        ...query,
+        request: {
+          ...query.request,
+          messages: [
+            { role: 'assistant', content: call.content },
+            {
+              role: 'user',
+              content: [
+                { type: 'tool_result', tool_use_id: 'step-1', content: 'found', is_error: denied },
+              ],
+            },
+          ],
+        },
+      });
+      expect(result.content).toEqual([{ type: 'text', text: denied ? 'denied' : 'found' }]);
+    }
+  } finally {
+    await session.stop();
+  }
+});
 test('checks signatures, digests and approval before any process starts', async () => {
   const approve = vi.fn(() => false);
   const diagnostic = vi.fn();

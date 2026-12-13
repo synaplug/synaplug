@@ -11,6 +11,8 @@ definePlugin({
               id: 'echo',
               displayName: 'Echo',
               origin: 'declared',
+              sources: { contextWindow: 'default', maxOutput: 'detected', vision: 'declared' },
+              extraSources: { text: 'declared' },
               capabilities: {
                 contextWindow: 8192,
                 maxOutput: 8192,
@@ -28,7 +30,22 @@ definePlugin({
       async testConnection() {
         return { state: 'ok' };
       },
-      async chat(ctx, { connectionId, model }, { emitDelta, signal }) {
+      async chat(ctx, { connectionId, model, request }, { emitDelta, signal }) {
+        if (model === 'lookup') {
+          const reply = request.messages.at(-1)?.content[0];
+          if (reply?.type === 'tool_result') {
+            if (reply.tool_use_id !== 'step-1')
+              throw providerError('Unknown tool call', { kind: 'MODEL_NOT_FOUND' });
+            return {
+              content: [{ type: 'text', text: reply.is_error ? 'denied' : reply.content }],
+              finishReason: 'stop',
+            };
+          }
+          return {
+            content: [{ type: 'tool_use', id: 'step-1', name: 'lookup', input: { term: 'demo' } }],
+            finishReason: 'tool_use',
+          };
+        }
         if (model === 'missing') throw providerError('Unknown model', { kind: 'MODEL_NOT_FOUND' });
         if (model === 'exit') process.exit(1);
         if (model === 'stalled') await delay(60000, undefined, { signal });

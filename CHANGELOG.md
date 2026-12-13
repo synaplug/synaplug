@@ -10,6 +10,7 @@ of the protocol is described in [GOVERNANCE.md](GOVERNANCE.md#compatibility-rule
 
 ### Added
 
+- Host and SDK integration coverage for capability sources and correlated tool results.
 - `@synaplug/sdk` provides a connector runtime and a separate `@synaplug/sdk/pack` entry point.
 - `@synaplug/host` verifies signed packages and runs trusted connectors in Node.js child processes.
 - Maintainers can simulate and publish each npm package independently.
