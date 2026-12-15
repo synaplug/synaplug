@@ -36,8 +36,11 @@ the frozen copy that the implementation regenerates.
 | `Implemented` | A released version of the package implements it; the version is recorded. |
 | `Superseded`  | A later proposal replaces it; the later proposal is linked.               |
 
-A proposal stays open for comments for at least 14 days before a decision. Accepted, rejected
-and withdrawn proposals are all merged into this folder, so that the reasoning is kept.
+Follow the [review periods](../../GOVERNANCE.md#review-periods) in the governance document.
+Compatible additions may advance once the review and interoperability checks are complete.
+Proposals with broader impact have a minimum comment period. An urgent fix can follow a
+shorter review with a recorded decision. Accepted, rejected and withdrawn proposals are all
+merged into this folder to preserve the reasoning.
 
 ## Index
 
