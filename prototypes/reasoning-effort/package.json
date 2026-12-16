@@ -1,0 +1,29 @@
+{
+  "name": "@synaplug/prototype-reasoning-effort",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Interoperability evidence for the reasoning effort proposal. Not a release, not an implementation.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "node --disable-warning=ExperimentalWarning build.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "check": "pnpm build && pnpm typecheck && pnpm test"
+  },
+  "devDependencies": {
+    "@synaplug/host": "0.1.0",
+    "@synaplug/protocol": "1.1.0",
+    "@synaplug/sdk": "0.3.0",
+    "@types/node": "^22.20.7",
+    "ajv": "^8.20.0",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2",
+    "zod": "~4.6.7"
+  }
+}

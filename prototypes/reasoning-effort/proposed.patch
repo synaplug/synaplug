@@ -1,0 +1,277 @@
+diff --git a/packages/host/src/index.ts b/packages/host/src/index.ts
+index 8906b21..656d5e8 100644
+--- a/packages/host/src/index.ts
++++ b/packages/host/src/index.ts
+@@ -57,6 +57,7 @@ const methods = [
+   'ai.testConnection',
+   'ai.probeModel',
+   'ai.chat',
++  'ai.chatWithEffort',
+ ] as const satisfies readonly CoreRequestMethod[];
+ type Method = (typeof methods)[number];
+ 
+@@ -170,6 +171,15 @@ export async function openConnector(bytes: Buffer, options: HostOptions): Promis
+     throw new RpcCallError({ code: RPC_ERRORS.NOT_IMPLEMENTED, message: 'OAuth is unavailable' });
+   });
+ 
++  // What this session listed, by connection then model: the only levels the host sends.
++  const efforts = new Map<string, Map<string, readonly string[]>>();
++  function requireListedEffort({ connectionId, model, request }: ParamsOf<'ai.chatWithEffort'>) {
++    if (initialized.extendedReasoningEffort !== true)
++      throw new PackageError('effort_not_supported');
++    if (!efforts.get(connectionId)?.get(model)?.includes(request.reasoningEffort))
++      throw new PackageError('effort_not_listed');
++  }
++
+   const listeners = new Map<RpcId, CallOptions>();
+   peer.on('ai.delta', (delta) => listeners.get(delta.id)?.onDelta?.(delta));
+   peer.on('$/progress', (progress) => listeners.get(progress.id)?.onProgress?.(progress));
+@@ -228,6 +238,9 @@ export async function openConnector(bytes: Buffer, options: HostOptions): Promis
+       if (Object.keys(draft.settings).some((key) => fields.has(key)))
+         throw new PackageError('secret_in_settings');
+     } else if (!ids.has(params.connectionId)) throw new PackageError('unknown_connection');
++    if (method === 'ai.chatWithEffort')
++      requireListedEffort(params as ParamsOf<'ai.chatWithEffort'>);
++    const streams = method === 'ai.chat' || method === 'ai.chatWithEffort';
+     const controller = new AbortController();
+     const signal = AbortSignal.any([
+       controller.signal,
+@@ -260,8 +273,7 @@ export async function openConnector(bytes: Buffer, options: HostOptions): Promis
+         callId = id;
+         listeners.set(id, {
+           onDelta: (d) => {
+-            if (method === 'ai.chat' && handlers.onDelta)
+-              enqueue(d.text.length, () => handlers.onDelta?.(d));
++            if (streams && handlers.onDelta) enqueue(d.text.length, () => handlers.onDelta?.(d));
+           },
+           onProgress: (p) => {
+             if (handlers.onProgress)
+@@ -283,6 +295,16 @@ export async function openConnector(bytes: Buffer, options: HostOptions): Promis
+       if (handlers.signal?.aborted || lifecycle.signal.aborted)
+         throw new RpcCallError({ code: RPC_ERRORS.REQUEST_CANCELLED, message: 'cancelled' });
+       controller.signal.throwIfAborted();
++      if (method === 'ai.listModels')
++        efforts.set(
++          params.connectionId,
++          new Map(
++            (result as ResultOf<'ai.listModels'>).models.map((m) => [
++              m.id,
++              m.reasoningEffortLevels ?? [],
++            ]),
++          ),
++        );
+       return result;
+     } catch (error) {
+       if (controller.signal.aborted) throw controller.signal.reason;
+diff --git a/packages/protocol/src/protocol.ts b/packages/protocol/src/protocol.ts
+index 5e33e3f..93c9ceb 100644
+--- a/packages/protocol/src/protocol.ts
++++ b/packages/protocol/src/protocol.ts
+@@ -40,7 +40,7 @@ export const SYNAPLUG_PROTOCOL = 1 as const;
+  * (absent: `1.0.0`); {@link judgeCompatibility} uses this constant when the
+  * host's {@link ManifestProduct} gives no `protocol` of its own.
+  */
+-export const SYNAPLUG_PROTOCOL_API = '1.1.0' as const;
++export const SYNAPLUG_PROTOCOL_API = '1.2.0' as const;
+ 
+ // ── Methods ───────────────────────────────────────────────────────────────────
+ 
+@@ -61,6 +61,8 @@ export const CORE_REQUESTS = [
+   'ai.testConnection',
+   'ai.probeModel',
+   'ai.chat',
++  // Protocol 1.2: a conversation with an explicit, advertised reasoning effort.
++  'ai.chatWithEffort',
+   // Protocol 1.1: image generation, a capability of an `ai.chat` model (`imageGeneration.ts`).
+   'ai.generateImage',
+   'ai.editImage',
+@@ -289,6 +291,11 @@ export const initializeResultSchema = z.object({
+    * does when it is `false` is not specified.
+    */
+   sandbox: z.object({ permission: z.boolean() }),
++  /**
++   * Protocol 1.2: `true` when the connector implements `ai.chatWithEffort`.
++   * Absent or `false`: the host never sends that method.
++   */
++  extendedReasoningEffort: z.boolean().optional(),
+ });
+ /** Inferred type of {@link initializeResultSchema}. */
+ export type InitializeResult = z.infer<typeof initializeResultSchema>;
+@@ -968,6 +975,26 @@ export const chatParamsSchema = z.object({
+ /** Inferred type of {@link chatParamsSchema}. */
+ export type ChatParams = z.infer<typeof chatParamsSchema>;
+ 
++/**
++ * Protocol 1.2: the identifier of a reasoning effort level, 1 to 48 characters.
++ * It is opaque and compared exactly: neither peer orders, maps or replaces it.
++ */
++export const effortIdentifierSchema = z
++  .string()
++  .min(1)
++  .max(48)
++  .regex(/^[a-z0-9][a-z0-9_-]*$/);
++
++/**
++ * Protocol 1.2: the params of `ai.chatWithEffort`. Those of `ai.chat`, with a
++ * required `reasoningEffort` that takes any advertised identifier.
++ */
++export const chatWithEffortParamsSchema = chatParamsSchema.extend({
++  request: chatRequestSchema.extend({ reasoningEffort: effortIdentifierSchema }),
++});
++/** Inferred type of {@link chatWithEffortParamsSchema}. */
++export type ChatWithEffortParams = z.infer<typeof chatWithEffortParamsSchema>;
++
+ /** A model of an `ai.listModels` result. */
+ export const modelEntrySchema = z.object({
+   /**
+@@ -985,6 +1012,15 @@ export const modelEntrySchema = z.object({
+   sources: capabilitySourcesSchema.optional(),
+   /** Protocol 1.1: the origin of the capabilities tracked after v1 (`capabilitySourcesOf` merges them). */
+   extraSources: extraCapabilitySourcesSchema.optional(),
++  /**
++   * Protocol 1.2: the levels the connector forwards for this model and this
++   * connection, at most 32, distinct. Absent: unknown. Empty: none.
++   */
++  reasoningEffortLevels: z
++    .array(effortIdentifierSchema)
++    .max(32)
++    .refine((levels) => new Set(levels).size === levels.length, 'duplicate level')
++    .optional(),
+ });
+ /** Inferred type of {@link modelEntrySchema}. */
+ export type ModelEntry = z.infer<typeof modelEntrySchema>;
+@@ -1161,6 +1197,7 @@ export const REQUEST_SCHEMAS = {
+   'ai.testConnection': { params: testConnectionParamsSchema, result: testConnectionResultSchema },
+   'ai.probeModel': { params: probeModelParamsSchema, result: probeModelResultSchema },
+   'ai.chat': { params: chatParamsSchema, result: chatResultSchema },
++  'ai.chatWithEffort': { params: chatWithEffortParamsSchema, result: chatResultSchema },
+   ...IMAGE_REQUEST_SCHEMAS,
+   ...MOCKUP_REQUEST_SCHEMAS,
+   'host.secrets.get': { params: secretsGetParamsSchema, result: secretsGetResultSchema },
+diff --git a/packages/sdk/src/index.ts b/packages/sdk/src/index.ts
+index 4d8b068..a49c712 100644
+--- a/packages/sdk/src/index.ts
++++ b/packages/sdk/src/index.ts
+@@ -9,6 +9,7 @@ import {
+   RpcPeer,
+   type ChatParams,
+   type ChatResult,
++  type ChatWithEffortParams,
+   type ConnectionDraft,
+   type ConnectionView,
+   type EditImageParams,
+@@ -92,6 +93,17 @@ export interface AiChatFamily {
+   ): Promise<ProbeModelResult>;
+   chat(ctx: PluginContext, params: ChatParams, tools: ChatCallTools): Promise<ChatResult>;
+ 
++  /**
++   * Run a turn with exactly `params.request.reasoningEffort`, or fail. The SDK
++   * advertises the method when this member exists, and calls it only with a
++   * level that `listModels` gives for the model.
++   */
++  chatWithEffort?(
++    ctx: PluginContext,
++    params: ChatWithEffortParams,
++    tools: ChatCallTools,
++  ): Promise<ChatResult>;
++
+   generateImage?(
+     ctx: PluginContext,
+     params: GenerateImageParams,
+@@ -223,6 +235,8 @@ function serve(
+ ): void {
+   let init: InitializeParams | null = null;
+   let connections: ConnectionView[] = [];
++  // The last model list of each connection, to check an explicit effort before any inference.
++  const listed = new Map<string, ListModelsResult>();
+ 
+   if (hostVariable('NET_GUARD') === 'loopback') {
+     installNetGuard(globalThis as { fetch?: typeof fetch }, (entry) =>
+@@ -301,10 +315,17 @@ function serve(
+     if (definition.families['design.mockup'] && params.families.includes('design.mockup')) {
+       families.push({ family: 'design.mockup', version: 1 });
+     }
+-    return { families, sdkVersion: SDK_VERSION, sandbox: { permission: permissionActive() } };
++    return {
++      families,
++      sdkVersion: SDK_VERSION,
++      sandbox: { permission: permissionActive() },
++      ...(definition.families['ai.chat']?.chatWithEffort &&
++        params.families.includes('ai.chat') && { extendedReasoningEffort: true }),
++    };
+   });
+   peer.on('connections.changed', ({ connections: next }) => {
+     connections = next;
++    listed.clear();
+     definition.onConnectionsChanged?.(context);
+   });
+   peer.handle('$/ping', () => ({ ok: true as const }));
+@@ -316,9 +337,12 @@ function serve(
+     }
+     return null;
+   });
+-  peer.handle('ai.listModels', (params, { signal }) =>
+-    family().listModels(context, params, signal),
+-  );
++  async function listModels(connectionId: string, signal: AbortSignal) {
++    const result = await family().listModels(context, { connectionId }, signal);
++    listed.set(connectionId, result);
++    return result;
++  }
++  peer.handle('ai.listModels', (params, { signal }) => listModels(params.connectionId, signal));
+   peer.handle('ai.testConnection', (params, { signal }) =>
+     family().testConnection(context, params, signal),
+   );
+@@ -349,21 +373,39 @@ function serve(
+       });
+     return chat.editImage(context, params, progressTools(signal, id));
+   });
++  const chatTools = (signal: AbortSignal, id: RpcId): ChatCallTools => ({
++    signal,
++    emitDelta: (text, type = 'delta') => {
++      if (!text.length || signal.aborted) return;
++      const part = deltaParamsSchema.safeParse({ id, type, text });
++      if (!part.success)
++        throw new RpcCallError({
++          code: RPC_ERRORS.INVALID_PARAMS,
++          message: 'Invalid stream fragment',
++        });
++      peer.notify('ai.delta', part.data);
++    },
++  });
+   peer.handle('ai.chat', (params, { signal, id }) =>
+-    family().chat(context, params, {
+-      signal,
+-      emitDelta: (text, type = 'delta') => {
+-        if (!text.length || signal.aborted) return;
+-        const part = deltaParamsSchema.safeParse({ id, type, text });
+-        if (!part.success)
+-          throw new RpcCallError({
+-            code: RPC_ERRORS.INVALID_PARAMS,
+-            message: 'Invalid stream fragment',
+-          });
+-        peer.notify('ai.delta', part.data);
+-      },
+-    }),
++    family().chat(context, params, chatTools(signal, id)),
+   );
++  peer.handle('ai.chatWithEffort', async (params, { signal, id }) => {
++    const chat = family();
++    if (!chat.chatWithEffort)
++      throw new RpcCallError({
++        code: RPC_ERRORS.METHOD_NOT_FOUND,
++        message: 'ai.chatWithEffort is not implemented',
++      });
++    const { connectionId, model, request } = params;
++    const { models } = listed.get(connectionId) ?? (await listModels(connectionId, signal));
++    const levels = models.find((m) => m.id === model)?.reasoningEffortLevels;
++    if (!levels?.includes(request.reasoningEffort))
++      throw new RpcCallError({
++        code: RPC_ERRORS.INVALID_PARAMS,
++        message: 'Reasoning effort not listed for this model and connection',
++      });
++    return chat.chatWithEffort(context, params, chatTools(signal, id));
++  });
+ 
+   const mockupTools = (signal: AbortSignal, id: RpcId): MockupCallTools =>
+     progressTools(signal, id);

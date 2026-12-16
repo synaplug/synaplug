@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node"],
+    "allowImportingTsExtensions": true,
+    "paths": { "@synaplug/sdk": ["./dist/next/packages/sdk/dist/index.d.ts"] }
+  },
+  "include": ["build.ts", "peers", "test", "vitest.config.ts"]
+}
