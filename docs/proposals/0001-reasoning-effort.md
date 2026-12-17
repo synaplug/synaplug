@@ -1,14 +1,14 @@
-# 0000: Negotiate reasoning effort identifiers
+# 0001: Negotiate reasoning effort identifiers
 
-| Field          | Value                                                               |
-| -------------- | ------------------------------------------------------------------- |
-| Number         | 0000 (assigned by a maintainer)                                     |
-| Status         | Draft                                                               |
-| Authors        | Synaplug contributors                                               |
-| Discussion     | [Issue 15](https://github.com/synaplug/synaplug/issues/15)          |
-| Compatibility  | Compatible                                                          |
-| Target version | First minor protocol API release after 1.1 containing this proposal |
-| Implementation | None                                                                |
+| Field          | Value                                                      |
+| -------------- | ---------------------------------------------------------- |
+| Number         | 0001                                                       |
+| Status         | Accepted                                                   |
+| Authors        | Synaplug contributors                                      |
+| Discussion     | [Issue 15](https://github.com/synaplug/synaplug/issues/15) |
+| Compatibility  | Compatible                                                 |
+| Target version | 1.2.0                                                      |
+| Implementation | None                                                       |
 
 ## Summary
 
@@ -28,6 +28,8 @@ Add these fields to the result of initialize and to each entry of the result of 
 | modelEntrySchema       | reasoningEffortLevels   | array of distinct effort identifiers, at most 32 |
 
 An effort identifier is a string of 1 to 48 characters matching `^[A-Za-z0-9][A-Za-z0-9_-]*$`. It is the provider's own identifier, unchanged. It is opaque and case sensitive: `high` and `High` are two identifiers. A connector does not list a level that this pattern cannot express. An absent list means unknown. An empty list means no explicit level. A non-empty list describes this model and connection. It does not record verification by the host. A connector may include the three legacy identifiers. The legacy capability flag still describes the legacy request field.
+
+The [model evidence proposal](https://github.com/synaplug/synaplug/pull/13) would let a connector state whether effort is adjustable. reasoningEffortLevels names the levels. If both are present and the evidence says that effort is not adjustable, the evidence wins and the host sends no explicit level.
 
 The levels of a list are distinct. The generated JSON Schema does not express this rule, so each peer checks it. One invalid identifier, a duplicate or a 33rd level makes the whole result of ai.listModels invalid. Each peer then treats it like any other result that fails its schema.
 
@@ -66,8 +68,20 @@ An optional member of the result could carry the level the provider applied. Eac
 
 ## Unresolved questions
 
-Confirm the method name and target version with the maintainers. Coordinate discovery fields with the partial model evidence proposal so their meanings stay distinct.
+None.
 
 ## Decision
 
-Pending maintainer review.
+Accepted on 2026-12-17 by @aergalant, for the maintainers.
+
+Reasons:
+
+- A host cannot ask for a level other than low, medium or high today. Replacing it by one of them changes the request without saying so.
+- The change is a compatible addition: one new method and two optional members. Existing messages, behavior and guarantees stay the same, so the review period of compatible additions applies.
+- The interoperability tests pass with the published peers, in both directions, on Node.js 22, 24 and 26. The results are in the [prototype](https://github.com/synaplug/synaplug/blob/4ce2dcbd1a9a0603d280c46a456d53d61d4fdc1d/prototypes/reasoning-effort/README.md).
+
+Answers to the questions that were open:
+
+- The method is named ai.chatWithEffort.
+- The target version is 1.2.0. The model evidence proposal has the same target. If the two are not ready together, the later one takes the next minor version.
+- The specification says which one wins when the model evidence and the list of levels disagree. The prototype does not test this rule. It must be tested by the implementation that brings the second of the two.
