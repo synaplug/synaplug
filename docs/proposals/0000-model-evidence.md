@@ -23,7 +23,7 @@ A catalogue may list a model ID and image input without any token limits. The te
 Add only an optional `evidence` member to `modelEntrySchema` in the result of `ai.listModels`. Leave `ai.chat`, probes, manifests, feeds, notifications and existing required fields unchanged. The following schemas use Zod 4.
 
 ```ts
-const source = z.enum(CAPABILITY_SOURCES);
+const source = z.enum(['declared', 'detected', 'manual']);
 const flag = z.object({ value: z.boolean(), source });
 const limit = z.object({ value: z.number().int().positive(), source });
 const modelEvidenceSchema = z.object({
@@ -56,17 +56,31 @@ const modelEvidenceSchema = z.object({
 // evidence: modelEvidenceSchema.optional(),
 ```
 
-Both objects are required when evidence is present. Every missing member means unknown. Limits count tokens from 1 through Number.MAX_SAFE_INTEGER. Native refers to this exact model on this endpoint. Each supplied fact carries its source. A default is an estimate and gives no positive evidence. Adapter describes forwarding support or a transport ceiling for this connection. False is an explicit negative. Reasoning denotes reasoning support, reasoningEffort denotes adjustable effort. Temperature denotes adjustable sampling temperature. Other fields have the meanings of modelCapabilitiesSchema.
+Both objects are required when evidence is present. Every missing member means unknown. Limits count tokens from 1 through Number.MAX_SAFE_INTEGER. Native refers to this exact model on this endpoint. Each supplied fact carries its source. An estimate is not a fact: the source `default` is refused here, and a connector that does not know leaves the member out. Adapter describes forwarding support or a transport ceiling for this connection. False is an explicit negative. Reasoning denotes reasoning support, reasoningEffort denotes adjustable effort. Temperature denotes adjustable sampling temperature. Other fields have the meanings of modelCapabilitiesSchema.
 
-Hosts record observation time on receipt. When evidence is present, never fill missing native fields from the legacy projection. A negative in either layer rules out that feature. Both layers must affirm support before an optional feature can be treated as verified. Use the tighter known ceiling and keep missing limits unknown. Local policy may further restrict use. Never promote an adapter limit to a model fact.
+Hosts record observation time on receipt. When evidence is present, never fill missing native fields from the legacy projection. A negative in either layer rules out that feature. Both layers must affirm support before an optional feature can be treated as verified. In every other case it is unknown. Local policy may further restrict use.
+
+A limit answers two questions. The ceiling to apply is the smallest known value of the two layers. The limit of the model is the native value only, and stays unknown without it. Never promote an adapter limit to a model fact.
+
+The members `text`, `imageGeneration`, `pricing` and `costPerCall` of the capabilities have no counterpart in the evidence. They keep their 1.1 interpretation when evidence is present.
 
 Absent evidence preserves the 1.1 interpretation. Keep existing sources and extraSources. Mark fallback fields as default where supported. Continue providing the required 1.1 capabilities for old hosts, using conservative operational limits and existing unknown tool states. Do not send a model if the connector cannot provide a usable legacy projection.
 
-No new errors. Malformed results use the existing invalid result handling for ai.listModels.
+The legacy projection must deny what the evidence denies, so that an older host is never told more than a new one. A denied feature is `false` or `no` there. For a denied `reasoningEffort` the projection gives `false`, because its absence means yes for a model that reasons. A legacy limit is never above the ceiling of the evidence. The schemas do not check these rules.
+
+In the `capabilities` of `ai.chat`, a host that does not know a limit sends the legacy value with the source `default`, or leaves `capabilities` out. A connector never reads a value with the source `default` as a fact.
+
+[Proposal 0001](0001-reasoning-effort.md) adds `reasoningEffortLevels` to the same entry. A `reasoningEffort` of false in either layer wins over that list: the host sends no explicit level, and the connector rejects one with `INVALID_PARAMS`. Evidence that does not mention `reasoningEffort` is not a denial, and the list applies.
+
+No new errors. Malformed results use the existing invalid result handling for ai.listModels. One malformed fact makes the whole result invalid.
 
 ## Compatibility
 
 A 1.1 host strips the optional object while validating a new result. A new host accepts an old result without evidence. The closed sources key set remains frozen. No change to a manifest or feed. A minor API increment is sufficient. Test both directions, omitted facts, explicit negatives, invalid sources and zero limits.
+
+A later version can add a member to either layer: an older peer drops it. It cannot add a source, because the list of sources is closed and an older peer would refuse the whole result.
+
+A [standalone prototype](https://github.com/synaplug/synaplug/pull/20) tests the published host 0.1.0, SDK 0.3.0 and protocol 1.1.0 against peers that follow this proposal and proposal 0001, in both directions. Its README gives the results and what they do not cover.
 
 ## Security considerations
 
@@ -74,11 +88,11 @@ Evidence grants no filesystem, network or tool rights. It carries no credentials
 
 ## Alternatives
 
-Doing nothing keeps false precision. Nullable required fields break old peers. Overloading extraSources cannot carry separate native and adapter values.
+Doing nothing keeps false precision. Nullable required fields break old peers. Overloading extraSources cannot carry separate native and adapter values. Accepting the source `default` in the evidence would give two ways to say unknown, and no clear meaning to a negative estimate.
 
 ## Unresolved questions
 
-Should a future major version remove the mandatory legacy projection? Should probe results gain the same representation in a separate proposal?
+None for this change. Two subjects are left to later proposals: removing the mandatory legacy projection in a major version, and giving probe results the same representation.
 
 ## Decision
 
