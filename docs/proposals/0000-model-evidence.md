@@ -60,6 +60,8 @@ Both objects are required when evidence is present. Every missing member means u
 
 Hosts record observation time on receipt. When evidence is present, never fill missing native fields from the legacy projection. A negative in either layer rules out that feature. Both layers must affirm support before an optional feature can be treated as verified. In every other case it is unknown. Local policy may further restrict use.
 
+Evidence is what the connector knows. A host may also hold its own findings about the same model and connection: a probe, a test or a manual correction. As with the 1.1 capabilities, a finding takes the place of the native fact or fills in a missing one. A success observed through this connector also affirms a missing adapter member. A finding never overrides an adapter member that is false. In the result of `ai.probeModel`, only `observed` gives findings: its `capabilities` are a legacy projection. The host keeps its findings apart from the evidence it received.
+
 A limit answers two questions. The ceiling to apply is the smallest known value of the two layers. The limit of the model is the native value only, and stays unknown without it. Never promote an adapter limit to a model fact.
 
 The members `text`, `imageGeneration`, `pricing` and `costPerCall` of the capabilities have no counterpart in the evidence. They keep their 1.1 interpretation when evidence is present.
@@ -68,9 +70,9 @@ Absent evidence preserves the 1.1 interpretation. Keep existing sources and extr
 
 The legacy projection must deny what the evidence denies, so that an older host is never told more than a new one. A denied feature is `false` or `no` there. For a denied `reasoningEffort` the projection gives `false`, because its absence means yes for a model that reasons. A legacy limit is never above the ceiling of the evidence. The schemas do not check these rules.
 
-In the `capabilities` of `ai.chat`, a host that does not know a limit sends the legacy value with the source `default`, or leaves `capabilities` out. A connector never reads a value with the source `default` as a fact.
+`ai.chat` is unchanged, for both peers. Its `capabilities` need a number for each limit. A host that reads evidence and does not know a limit sends the legacy value with the source `default`, or leaves `capabilities` out. Both are valid in 1.1, and this proposal adds no rule for the connector that receives them.
 
-[Proposal 0001](0001-reasoning-effort.md) adds `reasoningEffortLevels` to the same entry. A `reasoningEffort` of false in either layer wins over that list: the host sends no explicit level, and the connector rejects one with `INVALID_PARAMS`. Evidence that does not mention `reasoningEffort` is not a denial, and the list applies.
+[Proposal 0001](0001-reasoning-effort.md) adds `reasoningEffortLevels` to the same entry. A `reasoningEffort` of false in either layer wins over that list: the host sends no explicit level, and the connector rejects one with `INVALID_PARAMS`. Evidence that does not mention `reasoningEffort` is not a denial, and the list applies. Both peers read the evidence as the connector gave it: a finding of the host does not change this rule.
 
 No new errors. Malformed results use the existing invalid result handling for ai.listModels. One malformed fact makes the whole result invalid.
 
