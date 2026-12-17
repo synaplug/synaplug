@@ -44,7 +44,6 @@ merged into this folder to preserve the reasoning.
 
 ## Index
 
-No proposal has been submitted yet.
-
-| Number | Title | Status | Version |
-| ------ | ----- | ------ | ------- |
+| Number | Title                                                              | Status   | Version |
+| ------ | ------------------------------------------------------------------ | -------- | ------- |
+| 0001   | [Negotiate reasoning effort identifiers](0001-reasoning-effort.md) | Accepted | 1.2.0   |
