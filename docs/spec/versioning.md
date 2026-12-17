@@ -227,13 +227,13 @@ and `test/frozen/protocol-v1.frozen.json` (API 1.2). Nothing was removed, no clo
 no message gained a required field. The manifest, the notifications and the requests of the connector
 are unchanged.
 
-| Kind           | Addition                  | Where                              | Proposal                                                        |
-| -------------- | ------------------------- | ---------------------------------- | --------------------------------------------------------------- |
-| Request        | `ai.chatWithEffort`       | `CORE_REQUESTS`, family `ai.chat`  | [0001](../proposals/0001-reasoning-effort.md)                   |
-| Optional field | `reportedReasoningEffort` | `ai.chatWithEffort` result         | [pull request 22](https://github.com/synaplug/synaplug/pull/22) |
-| Optional field | `extendedReasoningEffort` | `initialize` result                | [0001](../proposals/0001-reasoning-effort.md)                   |
-| Optional field | `reasoningEffortLevels`   | `ai.listModels` result, `models[]` | [0001](../proposals/0001-reasoning-effort.md)                   |
-| Optional field | `evidence`                | `ai.listModels` result, `models[]` | [0002](../proposals/0002-model-evidence.md)                     |
+| Kind           | Addition                  | Where                              | Proposal                                      |
+| -------------- | ------------------------- | ---------------------------------- | --------------------------------------------- |
+| Request        | `ai.chatWithEffort`       | `CORE_REQUESTS`, family `ai.chat`  | [0001](../proposals/0001-reasoning-effort.md) |
+| Optional field | `reportedReasoningEffort` | `ai.chatWithEffort` result         | [0003](../proposals/0003-reported-effort.md)  |
+| Optional field | `extendedReasoningEffort` | `initialize` result                | [0001](../proposals/0001-reasoning-effort.md) |
+| Optional field | `reasoningEffortLevels`   | `ai.listModels` result, `models[]` | [0001](../proposals/0001-reasoning-effort.md) |
+| Optional field | `evidence`                | `ai.listModels` result, `models[]` | [0002](../proposals/0002-model-evidence.md)   |
 
 ### Moving to 1.2
 
