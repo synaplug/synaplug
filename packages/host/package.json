@@ -1,6 +1,6 @@
 {
   "name": "@synaplug/host",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Inspect signed Synaplug packages and host trusted connectors in Node.js.",
   "keywords": [
     "synaplug",
@@ -42,7 +42,7 @@
     "prepack": "pnpm run build"
   },
   "peerDependencies": {
-    "@synaplug/protocol": "^1.1.0",
+    "@synaplug/protocol": "^1.2.0",
     "zod": "^4.3.4"
   },
   "devDependencies": {
