@@ -1,7 +1,7 @@
 # @synaplug/sdk
 
-Write an ESM connector for Synaplug 1.1. Use Node.js 22.18 or later. Install the SDK with
-its peers `@synaplug/protocol` 1.1 and `zod` 4.3.4 or later in the 4.x series.
+Write an ESM connector for Synaplug 1.2. Use Node.js 22.18 or later. Install the SDK with
+its peers `@synaplug/protocol` 1.2 and `zod` 4.3.4 or later in the 4.x series.
 
 TypeScript users should install `@types/node` for their target runtime.
 
@@ -39,6 +39,45 @@ discovery. The SDK also dispatches optional image operations and the design.mock
 Only advertise implemented features. Pass the abort signal to provider operations. Use
 `providerError` with a safe public message and a protocol error kind. Errors and log entries
 can reach the host. Keep credentials out of them.
+
+## Offer explicit effort levels
+
+Add `chatWithEffort` to the family when the provider accepts levels that `low`, `medium` and `high` do
+not name. The SDK then advertises the method to the host. Give the levels of each model in
+`reasoningEffortLevels`, as the provider writes them.
+
+```js
+async chatWithEffort(ctx, { model, request }, { signal, emitDelta }) {
+  const reply = await callProvider(model, request, { effort: request.reasoningEffort, signal });
+  if (reply.effort !== undefined && reply.effort !== request.reasoningEffort)
+    throw providerError('The provider applied another level', {
+      kind: 'INVALID_REQUEST',
+      providerCode: 'reasoning_effort_mismatch',
+    });
+  return reply.result;
+}
+```
+
+The SDK calls it only with a level that the current list gives for the model. It lists the models by
+itself when it has no list, and forgets every list when the connections change. Forward the exact
+level or fail.
+
+## Say what you know about a model
+
+`capabilities` needs a value for every field. Add `evidence` to an entry to give only what is known:
+facts about the model in `native`, and what the connector can carry in `adapter`. Leave out the rest.
+
+```js
+evidence: {
+  native: { vision: { value: true, source: 'declared' } },
+  adapter: { vision: false, streaming: true },
+}
+```
+
+The SDK lowers `capabilities` to what the evidence allows, so that an older host is never told more.
+A malformed entry fails the whole list. The error names the model and the member.
+
+Older hosts ignore both additions. Keep `"protocol": "^1.1.0"` in the manifest to serve them.
 
 ## Build a package
 

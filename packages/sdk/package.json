@@ -1,7 +1,7 @@
 {
   "name": "@synaplug/sdk",
-  "version": "0.3.0",
-  "description": "Build and run Synaplug 1.1 connectors in Node.js.",
+  "version": "0.4.0",
+  "description": "Build and run Synaplug 1.2 connectors in Node.js.",
   "keywords": [
     "synaplug",
     "connector",
@@ -46,7 +46,7 @@
     "prepack": "pnpm run build"
   },
   "peerDependencies": {
-    "@synaplug/protocol": "^1.1.0",
+    "@synaplug/protocol": "^1.2.0",
     "zod": "^4.3.4"
   },
   "devDependencies": {
