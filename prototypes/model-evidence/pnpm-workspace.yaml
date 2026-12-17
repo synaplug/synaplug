@@ -1,0 +1,3 @@
+# A root of its own: the published packages must not resolve to the ones of this repository.
+packages:
+  - .

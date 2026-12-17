@@ -1,0 +1,151 @@
+diff --git a/packages/host/src/index.ts b/packages/host/src/index.ts
+index 656d5e8..9a5e221 100644
+--- a/packages/host/src/index.ts
++++ b/packages/host/src/index.ts
+@@ -7,6 +7,7 @@ import {
+   RpcPeer,
+   SYNAPLUG_PROTOCOL,
+   SYNAPLUG_PROTOCOL_API,
++  effortLevelsOf,
+   needsConsent,
+   PROTOCOL_LIMITS,
+   type ConnectionView,
+@@ -299,10 +300,7 @@ export async function openConnector(bytes: Buffer, options: HostOptions): Promis
+         efforts.set(
+           params.connectionId,
+           new Map(
+-            (result as ResultOf<'ai.listModels'>).models.map((m) => [
+-              m.id,
+-              m.reasoningEffortLevels ?? [],
+-            ]),
++            (result as ResultOf<'ai.listModels'>).models.map((m) => [m.id, effortLevelsOf(m)]),
+           ),
+         );
+       return result;
+diff --git a/packages/protocol/src/protocol.ts b/packages/protocol/src/protocol.ts
+index 54f20c5..292d824 100644
+--- a/packages/protocol/src/protocol.ts
++++ b/packages/protocol/src/protocol.ts
+@@ -996,6 +996,77 @@ export const chatWithEffortParamsSchema = chatParamsSchema.extend({
+ /** Inferred type of {@link chatWithEffortParamsSchema}. */
+ export type ChatWithEffortParams = z.infer<typeof chatWithEffortParamsSchema>;
+ 
++const evidenceSource = z.enum(CAPABILITY_SOURCES).exclude(['default']);
++const flagFact = z.object({ value: z.boolean(), source: evidenceSource });
++const limitFact = z.object({ value: z.number().int().positive(), source: evidenceSource });
++
++/**
++ * Protocol 1.2: what the connector knows about a model, fact by fact. A missing
++ * member means unknown. It is never filled from `capabilities`, and an estimate
++ * is not a fact: the origin `default` is refused. When the evidence denies a
++ * feature, `capabilities` must deny it too.
++ */
++export const modelEvidenceSchema = z.object({
++  /** Facts about this exact model on this endpoint, each with its origin. Limits count tokens. */
++  native: z.object({
++    contextWindow: limitFact.optional(),
++    maxOutput: limitFact.optional(),
++    vision: flagFact.optional(),
++    tools: flagFact.optional(),
++    forcedToolChoice: flagFact.optional(),
++    reasoning: flagFact.optional(),
++    reasoningEffort: flagFact.optional(),
++    temperature: flagFact.optional(),
++    promptCache: flagFact.optional(),
++    streaming: flagFact.optional(),
++  }),
++  /** What the connector can carry on this connection: a ceiling, or whether it forwards the feature. */
++  adapter: z.object({
++    contextWindow: z.number().int().positive().optional(),
++    maxOutput: z.number().int().positive().optional(),
++    vision: z.boolean().optional(),
++    tools: z.boolean().optional(),
++    forcedToolChoice: z.boolean().optional(),
++    reasoning: z.boolean().optional(),
++    reasoningEffort: z.boolean().optional(),
++    temperature: z.boolean().optional(),
++    promptCache: z.boolean().optional(),
++    streaming: z.boolean().optional(),
++  }),
++});
++/** Inferred type of {@link modelEvidenceSchema}. */
++export type ModelEvidence = z.infer<typeof modelEvidenceSchema>;
++
++/**
++ * Protocol 1.2: whether a feature can be used, from both layers of evidence.
++ * One refusal gives `no`. `yes` needs both layers.
++ */
++export function evidenceSupport(
++  { native, adapter }: ModelEvidence,
++  feature: Exclude<keyof ModelEvidence['native'], 'contextWindow' | 'maxOutput'>,
++): 'yes' | 'no' | 'unknown' {
++  const model = native[feature]?.value;
++  if (model === false || adapter[feature] === false) return 'no';
++  return model && adapter[feature] ? 'yes' : 'unknown';
++}
++
++/**
++ * Protocol 1.2: a limit of the model, absent when unknown, and the ceiling to
++ * apply: the smallest known value. A ceiling of the connector is never a fact
++ * about the model.
++ */
++export function evidenceLimit(
++  { native, adapter }: ModelEvidence,
++  limit: 'contextWindow' | 'maxOutput',
++): { model?: number; ceiling?: number } {
++  const model = native[limit]?.value;
++  const known = [model, adapter[limit]].filter((n) => n !== undefined);
++  return {
++    ...(model !== undefined && { model }),
++    ...(known.length > 0 && { ceiling: Math.min(...known) }),
++  };
++}
++
+ /** A model of an `ai.listModels` result. */
+ export const modelEntrySchema = z.object({
+   /**
+@@ -1022,10 +1093,21 @@ export const modelEntrySchema = z.object({
+     .max(32)
+     .refine((levels) => new Set(levels).size === levels.length, 'duplicate level')
+     .optional(),
++  /** Protocol 1.2: {@link modelEvidenceSchema}. Absent: read `capabilities` as in 1.1. */
++  evidence: modelEvidenceSchema.optional(),
+ });
+ /** Inferred type of {@link modelEntrySchema}. */
+ export type ModelEntry = z.infer<typeof modelEntrySchema>;
+ 
++/**
++ * Protocol 1.2: the levels a host may send for a model. Evidence that effort is
++ * not adjustable wins over `reasoningEffortLevels`.
++ */
++export function effortLevelsOf(entry: ModelEntry): readonly string[] {
++  if (entry.evidence && evidenceSupport(entry.evidence, 'reasoningEffort') === 'no') return [];
++  return entry.reasoningEffortLevels ?? [];
++}
++
+ /**
+  * The params of `ai.listModels`: list the models a connection offers.
+  * `connectionId` is the connection to list, 1 to 256 characters
+diff --git a/packages/sdk/src/index.ts b/packages/sdk/src/index.ts
+index ddc8ea8..1958aee 100644
+--- a/packages/sdk/src/index.ts
++++ b/packages/sdk/src/index.ts
+@@ -7,6 +7,7 @@ import {
+   RPC_ERRORS,
+   RpcCallError,
+   RpcPeer,
++  effortLevelsOf,
+   type ChatParams,
+   type ChatResult,
+   type ChatWithEffortParams,
+@@ -403,8 +404,8 @@ function serve(
+       });
+     const { connectionId, model, request } = params;
+     const { models } = listed.get(connectionId) ?? (await listModels(connectionId, signal));
+-    const levels = models.find((m) => m.id === model)?.reasoningEffortLevels;
+-    if (!levels?.includes(request.reasoningEffort))
++    const entry = models.find((m) => m.id === model);
++    if (!entry || !effortLevelsOf(entry).includes(request.reasoningEffort))
+       throw new RpcCallError({
+         code: RPC_ERRORS.INVALID_PARAMS,
+         message: 'Reasoning effort not listed for this model and connection',
