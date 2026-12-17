@@ -337,7 +337,7 @@ unchanged.
 
 ### Result (`chatWithEffortResultSchema`, type `ChatWithEffortResult`)
 
-The result of `ai.chat`, with one optional member ([proposal](https://github.com/synaplug/synaplug/pull/22)):
+The result of `ai.chat`, with one optional member ([proposal 0003](../proposals/0003-reported-effort.md)):
 
 | Field                     | Type              | Required | Description                                                                                    |
 | ------------------------- | ----------------- | -------- | ---------------------------------------------------------------------------------------------- |

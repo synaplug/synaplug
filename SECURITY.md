@@ -24,7 +24,7 @@ agreement, you are credited in the advisory.
 
 | Package              | Version | Supported |
 | -------------------- | ------- | --------- |
-| `@synaplug/protocol` | 1.1.x   | Yes       |
+| `@synaplug/protocol` | 1.2.x   | Yes       |
 
 Security fixes are released for the latest minor version of the current major version.
 
