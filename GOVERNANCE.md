@@ -17,8 +17,9 @@ and how to become a maintainer.
 The maintainers decide. They seek consensus first: a decision is taken in public, on the issue
 or pull request concerned, and any contributor may comment.
 
-- **Ordinary changes** (bug fixes, tests, documentation, tooling) are merged once a maintainer
-  has approved them and the checks pass.
+- **Ordinary changes** include bug fixes, tests, documentation, tooling and provider adapter
+  updates that preserve the protocol contract. They are merged once a maintainer has approved
+  them and the checks pass.
 - **Protocol changes** follow the proposal process below.
 - When consensus cannot be reached, the maintainers decide by a simple majority of those who
   take part. A maintainer who has a conflict of interest on a question says so and does not
@@ -36,8 +37,8 @@ these steps:
    from the [template](docs/proposals/0000-template.md). The proposal states the problem, the
    exact change to the schemas, its compatibility class (compatible or breaking), and the
    version bump it requires.
-3. **Review.** The proposal stays open for comments for at least 14 days. The authors update it
-   as the discussion goes.
+3. **Review.** The authors update the proposal as the public discussion progresses.
+   [Review periods](#review-periods) depend on the proposal's impact and urgency.
 4. **Decide.** The maintainers accept or reject the proposal, and give their reasons in the pull
    request. An accepted proposal is merged with the status `Accepted`; a rejected one is merged
    with the status `Rejected`, so that the reasoning is kept.
@@ -47,6 +48,21 @@ these steps:
    when a release ships it.
 
 The proposal process is described in more detail in [docs/proposals/README.md](docs/proposals/README.md).
+
+### Review periods
+
+- **Compatible additions.** Maintainers may decide as soon as the review is complete and the
+  interoperability tests pass for the affected old and new peers. Link the results in the
+  proposal. A standalone prototype can supply this evidence. Preserve existing behavior and
+  guarantees to use this review period.
+- **Changes with broader impact.** Keep proposals open for public comment for at least 14 days
+  when they break compatibility, change existing authorization, privacy or security guarantees,
+  or raise a material concern that a maintainer asks the community to review.
+- **Urgent fixes.** If waiting would prolong a material outage or security exposure and an
+  adapter fix cannot resolve it, the maintainers may shorten the comment period under the usual
+  decision rules. Limit the change to what is needed to restore service or contain the issue.
+  Record why the shorter period is needed, the impact on existing peers, the tests run and the
+  migration or rollback where applicable. Normal review and checks still apply.
 
 ## Compatibility rule
 
