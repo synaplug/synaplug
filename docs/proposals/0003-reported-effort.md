@@ -1,9 +1,9 @@
-# 0000: Report the reasoning effort the provider applied
+# 0003: Report the reasoning effort the provider applied
 
 | Field          | Value                                                           |
 | -------------- | --------------------------------------------------------------- |
-| Number         | 0000 (assigned by a maintainer)                                 |
-| Status         | Draft                                                           |
+| Number         | 0003                                                            |
+| Status         | Accepted                                                        |
 | Authors        | @aergalant                                                      |
 | Discussion     | [Pull request 21](https://github.com/synaplug/synaplug/pull/21) |
 | Compatibility  | Compatible                                                      |
@@ -61,4 +61,12 @@ None.
 
 ## Decision
 
-Pending maintainer review.
+Accepted on 2026-12-17 by @aergalant, for the maintainers.
+
+Reasons:
+
+- With proposal 0001 alone, a host cannot tell a level that the provider confirmed from one it did not report. An application that qualifies a level, or records the reported one, needs this difference.
+- The change is a compatible addition to a method that protocol 1.2 adds and that is not released, so no existing peer is affected. The review period of compatible additions applies.
+- The implementation and its tests in [pull request 21](https://github.com/synaplug/synaplug/pull/21) cover the SDK, the host, and a trial with two existing connectors.
+
+The target version is 1.2.0, with proposals [0001](0001-reasoning-effort.md) and [0002](0002-model-evidence.md).
