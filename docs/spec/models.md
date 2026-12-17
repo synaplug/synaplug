@@ -299,7 +299,7 @@ counterpart in the evidence: they always keep their 1.1 reading.
     "promptCache": false,
     "streaming": true
   },
-  "sources": { "contextWindow": "default", "maxOutput": "default", "vision": "declared" },
+  "sources": { "contextWindow": "default", "maxOutput": "default", "vision": "default" },
   "reasoningEffortLevels": ["low", "high", "xhigh"],
   "evidence": {
     "native": {
@@ -355,7 +355,9 @@ that it is never told more than a newer one:
 - a denied feature is `false` or `no`;
 - a denied `reasoningEffort` is given as `false`, because its absence means yes for a model that
   reasons;
-- a limit is never above the ceiling of the evidence.
+- a limit is never above the ceiling of the evidence;
+- in `sources`, the origin of such a value is the one of the fact that gives it. When it comes from the
+  connector, the origin is `default`: the provider did not state it.
 
 The schemas do not check these rules. `entryWithinEvidence(entry)` applies them, and the
 `@synaplug/sdk` runtime does so for every entry. It never allows a feature or raises a limit.

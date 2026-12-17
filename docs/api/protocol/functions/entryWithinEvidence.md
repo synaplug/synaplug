@@ -8,7 +8,9 @@ Protocol 1.2: the entry with 1.1 `capabilities` that deny what its evidence
 denies, so that an older host is never told more than a new one.
 
 A denied feature becomes `false` or `no`, and a limit above the ceiling of the
-evidence becomes this ceiling. Nothing is ever allowed or raised. An entry
+evidence becomes this ceiling. Nothing is ever allowed or raised. The origin
+of such a value in `sources` is the one of the fact that gives it, or `default`
+when it comes from the connector: the provider did not state it. An entry
 without evidence is returned as it is.
 
 ## Parameters

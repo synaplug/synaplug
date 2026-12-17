@@ -71,13 +71,16 @@ export function effortLevelsOf(entry: ModelEntry): readonly string[] {
  * denies, so that an older host is never told more than a new one.
  *
  * A denied feature becomes `false` or `no`, and a limit above the ceiling of the
- * evidence becomes this ceiling. Nothing is ever allowed or raised. An entry
+ * evidence becomes this ceiling. Nothing is ever allowed or raised. The origin
+ * of such a value in `sources` is the one of the fact that gives it, or `default`
+ * when it comes from the connector: the provider did not state it. An entry
  * without evidence is returned as it is.
  */
 export function entryWithinEvidence(entry: ModelEntry): ModelEntry {
   const { evidence } = entry;
   if (!evidence) return entry;
   const capabilities = { ...entry.capabilities };
+  const sources = { ...entry.sources };
   const denied = (feature: EvidenceFeature) => evidenceSupport(evidence, feature) === 'no';
   for (const feature of ['vision', 'reasoning', 'promptCache', 'streaming'] as const)
     if (denied(feature)) capabilities[feature] = false;
@@ -85,9 +88,16 @@ export function entryWithinEvidence(entry: ModelEntry): ModelEntry {
     if (denied(feature)) capabilities[feature] = 'no';
   // Written out: its absence means yes for a model that reasons.
   if (denied('reasoningEffort')) capabilities.reasoningEffort = false;
+  for (const feature of ['vision', 'tools', 'forcedToolChoice', 'reasoning'] as const) {
+    const fact = evidence.native[feature];
+    if (denied(feature)) sources[feature] = fact?.value === false ? fact.source : 'default';
+  }
   for (const limit of ['contextWindow', 'maxOutput'] as const) {
     const { ceiling } = evidenceLimit(evidence, limit);
-    if (ceiling !== undefined) capabilities[limit] = Math.min(capabilities[limit], ceiling);
+    if (ceiling === undefined || capabilities[limit] <= ceiling) continue;
+    const fact = evidence.native[limit];
+    capabilities[limit] = ceiling;
+    sources[limit] = fact?.value === ceiling ? fact.source : 'default';
   }
-  return { ...entry, capabilities };
+  return { ...entry, capabilities, ...(Object.keys(sources).length > 0 && { sources }) };
 }

@@ -232,6 +232,40 @@ describe('entryWithinEvidence', () => {
     expect(read(1_000_000, 64_000)).toEqual(ENTRY.capabilities);
   });
 
+  it('gives a lowered value the origin of the fact behind it, never the one of the provider', () => {
+    const stated: ModelEntry = {
+      ...ENTRY,
+      sources: {
+        contextWindow: 'declared',
+        maxOutput: 'declared',
+        vision: 'declared',
+        tools: 'declared',
+        reasoning: 'declared',
+      },
+    };
+    const read = (evidence: ModelEvidence) => entryWithinEvidence({ ...stated, evidence }).sources;
+    // The model has the feature, the connector cannot carry it: not a statement of the provider.
+    for (const feature of ['vision', 'tools', 'forcedToolChoice', 'reasoning'] as const)
+      expect(read(layers(feature, true, false))).toEqual({
+        ...stated.sources,
+        [feature]: 'default',
+      });
+    expect(read({ native: { tools: { value: false, source: 'detected' } }, adapter: {} })).toEqual({
+      ...stated.sources,
+      tools: 'detected',
+    });
+    expect(
+      read({
+        native: { contextWindow: { value: 32_000, source: 'manual' } },
+        adapter: { contextWindow: 64_000, maxOutput: 1_000 },
+      }),
+    ).toEqual({ ...stated.sources, contextWindow: 'manual', maxOutput: 'default' });
+    // A value that is not lowered keeps its origin.
+    expect(read({ native: {}, adapter: { maxOutput: 64_000, vision: true } })).toEqual(
+      stated.sources,
+    );
+  });
+
   it('never allows anything and leaves the rest of the entry alone', () => {
     const closed: ModelEntry = {
       ...ENTRY,

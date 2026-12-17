@@ -225,6 +225,7 @@ test('lowers the 1.1 capabilities to the evidence, so that an older host is not 
     entry('limited', {
       evidence,
       capabilities: { ...capabilities, vision: false, tools: 'no', maxOutput: 512 },
+      sources: { vision: 'default', tools: 'detected', maxOutput: 'default' },
     }),
   ]);
 });
