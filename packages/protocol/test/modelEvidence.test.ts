@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  chatResultSchema,
   chatWithEffortParamsSchema,
+  chatWithEffortResultSchema,
   effortLevelsOf,
   entryWithinEvidence,
   evidenceLimit,
@@ -71,6 +73,18 @@ describe('effort identifiers and levels', () => {
       );
     },
   );
+
+  it('the result reports the level the provider applied, or nothing', () => {
+    const answer = { content: [{ type: 'text', text: 'ok' }] };
+    for (const result of [answer, { ...answer, reportedReasoningEffort: 'High' }])
+      expect(chatWithEffortResultSchema.parse(result)).toEqual(result);
+    for (const reportedReasoningEffort of ['', 'very high', null, 3])
+      expect(
+        chatWithEffortResultSchema.safeParse({ ...answer, reportedReasoningEffort }).success,
+      ).toBe(false);
+    // ai.chat is unchanged: it drops the member.
+    expect(chatResultSchema.parse({ ...answer, reportedReasoningEffort: 'high' })).toEqual(answer);
+  });
 
   it('a list holds at most 32 distinct levels and may be empty', () => {
     const accepts = (reasoningEffortLevels: string[]) =>

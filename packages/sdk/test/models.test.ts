@@ -152,6 +152,26 @@ test('runs exactly the listed levels and refuses the others before the connector
   expect(listModels.mock.calls.map(([, p]) => p.connectionId)).toEqual(['first', 'second']);
 });
 
+test('passes on the level the provider reported, and fails when it differs', async () => {
+  let reported: string | undefined;
+  const { host } = await connect({
+    listModels: async () => ({ models: [entry('deep', { reasoningEffortLevels: ['xhigh'] })] }),
+    chatWithEffort: async () => ({
+      ...answer,
+      ...(reported !== undefined && { reportedReasoningEffort: reported }),
+    }),
+  });
+  const call = () => host.request('ai.chatWithEffort', chat('deep', 'xhigh'));
+  expect(await call()).toEqual(answer);
+  reported = 'xhigh';
+  expect(await call()).toEqual({ ...answer, reportedReasoningEffort: 'xhigh' });
+  for (reported of ['high', 'XHIGH'])
+    await expect(call()).rejects.toMatchObject({
+      code: RPC_ERRORS.PROVIDER_ERROR,
+      data: { kind: 'INVALID_REQUEST', providerCode: 'reasoning_effort_mismatch' },
+    });
+});
+
 test('forgets every list when the connections change, one in progress included', async () => {
   let levels = ['max'];
   let release: (() => void) | undefined;

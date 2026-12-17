@@ -227,12 +227,13 @@ and `test/frozen/protocol-v1.frozen.json` (API 1.2). Nothing was removed, no clo
 no message gained a required field. The manifest, the notifications and the requests of the connector
 are unchanged.
 
-| Kind           | Addition                  | Where                              | Proposal                                      |
-| -------------- | ------------------------- | ---------------------------------- | --------------------------------------------- |
-| Request        | `ai.chatWithEffort`       | `CORE_REQUESTS`, family `ai.chat`  | [0001](../proposals/0001-reasoning-effort.md) |
-| Optional field | `extendedReasoningEffort` | `initialize` result                | [0001](../proposals/0001-reasoning-effort.md) |
-| Optional field | `reasoningEffortLevels`   | `ai.listModels` result, `models[]` | [0001](../proposals/0001-reasoning-effort.md) |
-| Optional field | `evidence`                | `ai.listModels` result, `models[]` | [0002](../proposals/0002-model-evidence.md)   |
+| Kind           | Addition                  | Where                              | Proposal                                                        |
+| -------------- | ------------------------- | ---------------------------------- | --------------------------------------------------------------- |
+| Request        | `ai.chatWithEffort`       | `CORE_REQUESTS`, family `ai.chat`  | [0001](../proposals/0001-reasoning-effort.md)                   |
+| Optional field | `reportedReasoningEffort` | `ai.chatWithEffort` result         | [pull request 22](https://github.com/synaplug/synaplug/pull/22) |
+| Optional field | `extendedReasoningEffort` | `initialize` result                | [0001](../proposals/0001-reasoning-effort.md)                   |
+| Optional field | `reasoningEffortLevels`   | `ai.listModels` result, `models[]` | [0001](../proposals/0001-reasoning-effort.md)                   |
+| Optional field | `evidence`                | `ai.listModels` result, `models[]` | [0002](../proposals/0002-model-evidence.md)                     |
 
 ### Moving to 1.2
 
@@ -250,7 +251,8 @@ For a connector:
 1. Update `@synaplug/protocol` and `@synaplug/sdk`. Keep `"protocol": "^1.1.0"` in the manifest as long
    as the connector still serves a 1.1 host. `^1.2.0` excludes 1.1 hosts, and nothing in 1.2 requires it.
 2. To offer explicit levels, implement `chatWithEffort` and give `reasoningEffortLevels` for each
-   model. Compare the level the provider reports with the one requested.
+   model. Return the level the provider reports in `reportedReasoningEffort`: the SDK fails the call
+   when it differs from the request.
 3. To say what is known, add `evidence`. Leave out what is not known, instead of repeating the
    estimates of `capabilities`. The SDK lowers `capabilities` to what the evidence allows.
 
@@ -260,6 +262,7 @@ For a host:
    description (`ManifestProduct.protocol`) to `@synaplug/host` changes it to `1.2.0` or leaves it out.
 2. Call `ai.listModels` in the session before `ai.chatWithEffort`, and again after
    `connections.changed`. Show the failure when a level is refused, and do not retry with another one.
+   Present a level as confirmed only when `reportedReasoningEffort` equals it.
 3. When an entry has `evidence`, read it with `evidenceSupport` and `evidenceLimit` instead of the
    capabilities.
 

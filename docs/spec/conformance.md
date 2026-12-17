@@ -285,7 +285,9 @@ Messages ([lifecycle.md](lifecycle.md), [json-rpc.md](json-rpc.md), [ai-chat.md]
       `ai.chatWithEffort`. It refuses a level that its current list does not give for the model and
       the connection with `INVALID_PARAMS`, before any inference, and forwards the others exactly.
 - [ ] When the provider reports another level than the one requested, it fails with
-      `kind: "INVALID_REQUEST"` and `providerCode: "reasoning_effort_mismatch"`.
+      `kind: "INVALID_REQUEST"` and `providerCode: "reasoning_effort_mismatch"`. When it reports the
+      requested level, it gives it in `reportedReasoningEffort`, and never fills that member in
+      from the request.
 - [ ] The `evidence` of a model holds only what it knows, never an estimate, and its `capabilities`
       deny what the evidence denies (`entryWithinEvidence`).
 - [ ] It reads secrets with `host.secrets.get`, never from the environment, and does not log them.
@@ -334,7 +336,8 @@ Messages ([lifecycle.md](lifecycle.md), [json-rpc.md](json-rpc.md),
       package states no such rule (see [design-mockup.md](design-mockup.md#overview)).
 - [ ] It sends `ai.chatWithEffort` only to a connector that advertised it, for a level of the latest
       list of the current session (`effortLevelsOf`), and lists again after `connections.changed`. It
-      surfaces a refusal, with no retry by `ai.chat` or with another level.
+      surfaces a refusal, with no retry by `ai.chat` or with another level. It presents a level as
+      confirmed only when `reportedReasoningEffort` equals it.
 - [ ] When a model has `evidence`, it never fills a missing fact from the `capabilities`, and never
       shows a ceiling of the connector as a limit of the model
       ([models.md](models.md#reading-the-evidence)).

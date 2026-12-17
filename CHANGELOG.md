@@ -16,6 +16,8 @@ Protocol API 1.2.0, compatible with 1.1 and 1.0. See
 - Explicit reasoning effort ([proposal 0001](docs/proposals/0001-reasoning-effort.md)): the
   `ai.chatWithEffort` request, `extendedReasoningEffort` in the `initialize` result and
   `reasoningEffortLevels` in a model entry. A connector forwards a listed level exactly, or fails.
+  The result of `ai.chatWithEffort` gives the level the provider reported, in
+  `reportedReasoningEffort` ([pull request 22](https://github.com/synaplug/synaplug/pull/22)).
 - Model evidence ([proposal 0002](docs/proposals/0002-model-evidence.md)): the optional `evidence` of a
   model entry tells what the connector knows about the model and what it can carry. `evidenceSupport`,
   `evidenceLimit`, `evidenceWithFindings`, `effortLevelsOf` and `entryWithinEvidence` read it.

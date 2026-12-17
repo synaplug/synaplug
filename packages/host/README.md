@@ -76,7 +76,8 @@ and a 100-to-1 expansion limit above 1 MiB per file.
 - `ai.chatWithEffort` needs a connector that advertises it and a level that the last
   `ai.listModels` of the same session gives for the model. Otherwise the host refuses the call
   before sending it, with a `PackageError` whose reason is `effort_not_supported` or
-  `effort_not_listed`. It never falls back on `ai.chat` or on another level.
+  `effort_not_listed`. It never falls back on `ai.chat` or on another level. A result whose
+  `reportedReasoningEffort` differs from the requested level is refused with `effort_mismatch`.
 - Heartbeats detect a stalled process. `stop()` requests shutdown and waits for cleanup.
   `closed` settles after cleanup even on an unexpected exit. The host never retries a call.
 

@@ -998,6 +998,21 @@ export const chatWithEffortParamsSchema = chatParamsSchema.extend({
 /** Inferred type of {@link chatWithEffortParamsSchema}. */
 export type ChatWithEffortParams = z.infer<typeof chatWithEffortParamsSchema>;
 
+/**
+ * Protocol 1.2: the result of `ai.chatWithEffort`. That of `ai.chat`, with the
+ * level the provider reported having applied.
+ */
+export const chatWithEffortResultSchema = chatResultSchema.extend({
+  /**
+   * The level the provider reported having applied, unchanged. Absent: the
+   * provider reported none, and the level is not confirmed. A connector never
+   * fills it in from the request, and fails when it differs from the request.
+   */
+  reportedReasoningEffort: effortIdentifierSchema.optional(),
+});
+/** Inferred type of {@link chatWithEffortResultSchema}. */
+export type ChatWithEffortResult = z.infer<typeof chatWithEffortResultSchema>;
+
 const evidenceSource = z.enum(CAPABILITY_SOURCES).exclude(['default']);
 const flagFact = z.object({ value: z.boolean(), source: evidenceSource });
 const limitFact = z.object({ value: z.number().int().positive(), source: evidenceSource });
@@ -1245,7 +1260,7 @@ export const REQUEST_SCHEMAS = {
   'ai.testConnection': { params: testConnectionParamsSchema, result: testConnectionResultSchema },
   'ai.probeModel': { params: probeModelParamsSchema, result: probeModelResultSchema },
   'ai.chat': { params: chatParamsSchema, result: chatResultSchema },
-  'ai.chatWithEffort': { params: chatWithEffortParamsSchema, result: chatResultSchema },
+  'ai.chatWithEffort': { params: chatWithEffortParamsSchema, result: chatWithEffortResultSchema },
   ...IMAGE_REQUEST_SCHEMAS,
   ...MOCKUP_REQUEST_SCHEMAS,
   'host.secrets.get': { params: secretsGetParamsSchema, result: secretsGetResultSchema },

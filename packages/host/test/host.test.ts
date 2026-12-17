@@ -161,6 +161,7 @@ test('sends only the levels this session listed, exactly, and passes the evidenc
     }),
     model('slow', { reasoningEffortLevels: ['max'] }),
     model('substituted', { reasoningEffortLevels: ['max'] }),
+    model('confirmed', { reasoningEffortLevels: ['max'] }),
   ];
   const options = { ...policy, settings: { models } };
   const session = await openConnector(zip, options);
@@ -190,6 +191,8 @@ test('sends only the levels this session listed, exactly, and passes the evidenc
       expect(result.content).toEqual([{ type: 'text', text: level }]);
       expect(seen).toEqual(['thinking:plan', 'delta:a']);
     }
+    expect(await call('confirmed', 'max')).toMatchObject({ reportedReasoningEffort: 'max' });
+    expect(await call('deep', 'max')).not.toHaveProperty('reportedReasoningEffort');
     await expect(call('substituted', 'max')).rejects.toMatchObject({
       code: RPC_ERRORS.PROVIDER_ERROR,
       data: { kind: 'INVALID_REQUEST', providerCode: 'reasoning_effort_mismatch' },
@@ -238,7 +241,7 @@ test('keeps ai.chat for a connector that does not advertise the method', async (
 });
 
 /** A connector without the SDK. It answers what it is given and logs the other methods it gets. */
-const raw = (initialize: object, list: object) =>
+const raw = (initialize: object, list: object, effort?: object) =>
   archive(
     {},
     Buffer.from(`
@@ -250,6 +253,7 @@ const raw = (initialize: object, list: object) =>
           ...initialize,
         },
         'ai.listModels': list,
+        ...(effort && { 'ai.chatWithEffort': effort }),
         'ai.testConnection': { state: 'ok' },
         '$/ping': { ok: true },
         shutdown: null,
@@ -277,6 +281,23 @@ test('surfaces a refused method without a second attempt or a fallback', async (
     ).rejects.toMatchObject({ code: RPC_ERRORS.METHOD_NOT_FOUND });
     const { detail } = await session.call('ai.testConnection', { connectionId });
     expect(detail).toBe('ai.chatWithEffort');
+  } finally {
+    await session.stop();
+  }
+});
+
+test('refuses a result that reports another level than the one requested', async () => {
+  const list = { models: [model('deep', { reasoningEffortLevels: ['max'] })] };
+  const answer = { content: [{ type: 'text', text: 'ok' }], reportedReasoningEffort: 'high' };
+  const session = await openConnector(raw({ extendedReasoningEffort: true }, list, answer), policy);
+  try {
+    await session.call('ai.listModels', { connectionId });
+    await expect(session.call('ai.chatWithEffort', withEffort('deep', 'max'))).rejects.toThrow(
+      'effort_mismatch',
+    );
+    expect(await session.call('ai.testConnection', { connectionId })).toMatchObject({
+      state: 'ok',
+    });
   } finally {
     await session.stop();
   }

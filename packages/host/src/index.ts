@@ -298,6 +298,13 @@ export async function openConnector(bytes: Buffer, options: HostOptions): Promis
       if (handlers.signal?.aborted || lifecycle.signal.aborted)
         throw new RpcCallError({ code: RPC_ERRORS.REQUEST_CANCELLED, message: 'cancelled' });
       controller.signal.throwIfAborted();
+      if (method === 'ai.chatWithEffort') {
+        // Only the connector may tell another level, by failing: a result never does.
+        const { reportedReasoningEffort } = result as ResultOf<'ai.chatWithEffort'>;
+        const { reasoningEffort } = (params as ParamsOf<'ai.chatWithEffort'>).request;
+        if (reportedReasoningEffort !== undefined && reportedReasoningEffort !== reasoningEffort)
+          throw new PackageError('effort_mismatch');
+      }
       if (method === 'ai.listModels')
         listed.set(params.connectionId, structuredClone(result as ResultOf<'ai.listModels'>));
       return result;

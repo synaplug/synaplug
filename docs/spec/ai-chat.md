@@ -332,8 +332,16 @@ Those of `ai.chat`, except that `request.reasoningEffort` is required and takes 
 An identifier is the provider's own, unchanged. It is opaque and compared exactly, case included:
 `high` and `High` are two identifiers. Neither peer orders, maps or replaces it.
 
-The result (`chatResultSchema`), the `ai.delta` and `$/progress` notifications and the cancellation
-are those of `ai.chat`, which is unchanged.
+The `ai.delta` and `$/progress` notifications and the cancellation are those of `ai.chat`, which is
+unchanged.
+
+### Result (`chatWithEffortResultSchema`, type `ChatWithEffortResult`)
+
+The result of `ai.chat`, with one optional member ([proposal](https://github.com/synaplug/synaplug/pull/22)):
+
+| Field                     | Type              | Required | Description                                                                                    |
+| ------------------------- | ----------------- | -------- | ---------------------------------------------------------------------------------------------- |
+| `reportedReasoningEffort` | effort identifier | no       | The level the provider reported having applied, unchanged. Absent: the provider reported none. |
 
 ### When the host may send it
 
@@ -361,8 +369,14 @@ The connector MUST forward the exact identifier or fail. When the provider repor
 applied and it is another one, the call fails, even after fragments were sent: the connector never
 returns such an answer as a success. The provider has run by then, so the call may be billed.
 
-When the provider reports no level, the call succeeds and the host MUST NOT present the level as
-confirmed.
+When the provider reports the level it applied and it is the requested one, the connector gives it in
+`reportedReasoningEffort`. It never fills it in from the request. When the provider reports no level,
+the call succeeds without the member.
+
+The host presents the level as confirmed only when `reportedReasoningEffort` equals the requested
+level. When the member is absent, it MUST NOT present the level as confirmed. When the member differs
+from the request, the connector broke the rule above: the host treats the result as a failure and does
+not retry. `@synaplug/host` then refuses the call with the reason `effort_mismatch`.
 
 ### Failures
 
@@ -394,6 +408,22 @@ The host surfaces the failure. It MUST NOT retry with `ai.chat` or with another 
   }
 }
 ```
+
+A provider that confirmed the level:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 11,
+  "result": {
+    "content": [{ "type": "text", "text": "Monday: review. Tuesday: tests." }],
+    "finishReason": "stop",
+    "reportedReasoningEffort": "xhigh"
+  }
+}
+```
+
+A provider that applied another level:
 
 ```json
 {

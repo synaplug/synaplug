@@ -340,7 +340,7 @@ merged into it.
 | `ai.testConnection`        | host → connector | 1.0   | `testConnectionParamsSchema`          | `testConnectionResultSchema`       | [Models](models.md#aitestconnection)                               |
 | `ai.probeModel`            | host → connector | 1.0   | `probeModelParamsSchema`              | `probeModelResultSchema`           | [Models](models.md#aiprobemodel)                                   |
 | `ai.chat`                  | host → connector | 1.0   | `chatParamsSchema`                    | `chatResultSchema`                 | [`ai.chat` family](ai-chat.md#aichat)                              |
-| `ai.chatWithEffort`        | host → connector | 1.2   | `chatWithEffortParamsSchema`          | `chatResultSchema`                 | [`ai.chat` family](ai-chat.md#aichatwitheffort)                    |
+| `ai.chatWithEffort`        | host → connector | 1.2   | `chatWithEffortParamsSchema`          | `chatWithEffortResultSchema`       | [`ai.chat` family](ai-chat.md#aichatwitheffort)                    |
 | `ai.generateImage`         | host → connector | 1.1   | `generateImageParamsSchema`           | `generateImageResultSchema`        | [Images](images.md#aigenerateimage)                                |
 | `ai.editImage`             | host → connector | 1.1   | `editImageParamsSchema`               | `generateImageResultSchema`        | [Images](images.md#aieditimage)                                    |
 | `mockup.generate`          | host → connector | 1.0   | `mockupGenerateParamsSchema`          | `mockupOutcomeSchema`              | [`design.mockup` family](design-mockup.md#mockupgenerate)          |

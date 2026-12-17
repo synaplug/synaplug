@@ -49,18 +49,15 @@ not name. The SDK then advertises the method to the host. Give the levels of eac
 ```js
 async chatWithEffort(ctx, { model, request }, { signal, emitDelta }) {
   const reply = await callProvider(model, request, { effort: request.reasoningEffort, signal });
-  if (reply.effort !== undefined && reply.effort !== request.reasoningEffort)
-    throw providerError('The provider applied another level', {
-      kind: 'INVALID_REQUEST',
-      providerCode: 'reasoning_effort_mismatch',
-    });
-  return reply.result;
+  // The level the provider says it applied, if it says one. Never copy it from the request.
+  return { ...reply.result, reportedReasoningEffort: reply.effort };
 }
 ```
 
 The SDK calls it only with a level that the current list gives for the model. It lists the models by
 itself when it has no list, and forgets every list when the connections change. Forward the exact
-level or fail.
+level or fail. When `reportedReasoningEffort` differs from the requested level, the SDK fails the call
+with `providerCode` `reasoning_effort_mismatch`. A level that the host receives back was confirmed.
 
 ## Say what you know about a model
 

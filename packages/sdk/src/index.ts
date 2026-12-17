@@ -13,6 +13,7 @@ import {
   type ChatParams,
   type ChatResult,
   type ChatWithEffortParams,
+  type ChatWithEffortResult,
   type ConnectionDraft,
   type ConnectionView,
   type EditImageParams,
@@ -106,14 +107,16 @@ export interface AiChatFamily {
    * advertises the method when this member exists, and calls it only with a
    * level that `listModels` gives for the model.
    *
-   * When the provider reports another level, fail with {@link providerError}, `kind`
-   * `INVALID_REQUEST` and `providerCode` `reasoning_effort_mismatch`, even after fragments.
+   * When the provider reports the level it applied, return it in `reportedReasoningEffort`,
+   * never a level taken from the request. When it differs from the request, the SDK fails
+   * the call with {@link providerError}, `kind` `INVALID_REQUEST` and `providerCode`
+   * `reasoning_effort_mismatch`. Fail the same way as soon as you know, even after fragments.
    */
   chatWithEffort?(
     ctx: PluginContext,
     params: ChatWithEffortParams,
     tools: ChatCallTools,
-  ): Promise<ChatResult>;
+  ): Promise<ChatWithEffortResult>;
 
   generateImage?(
     ctx: PluginContext,
@@ -432,7 +435,14 @@ function serve(
         code: RPC_ERRORS.INVALID_PARAMS,
         message: 'Reasoning effort not listed for this model and connection',
       });
-    return chat.chatWithEffort(context, params, chatTools(signal, id));
+    const result = await chat.chatWithEffort(context, params, chatTools(signal, id));
+    const reported = result?.reportedReasoningEffort;
+    if (reported !== undefined && reported !== request.reasoningEffort)
+      throw providerError('The provider applied another level', {
+        kind: 'INVALID_REQUEST',
+        providerCode: 'reasoning_effort_mismatch',
+      });
+    return result;
   });
 
   const mockupTools = (signal: AbortSignal, id: RpcId): MockupCallTools =>

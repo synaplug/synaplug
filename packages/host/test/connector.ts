@@ -87,7 +87,12 @@ const chat: AiChatFamily = {
         kind: 'INVALID_REQUEST',
         providerCode: 'reasoning_effort_mismatch',
       });
-    return { content: [{ type: 'text', text: request.reasoningEffort }], finishReason: 'stop' };
+    return {
+      content: [{ type: 'text', text: request.reasoningEffort }],
+      finishReason: 'stop',
+      // A provider that reports the level it applied.
+      ...(model === 'confirmed' && { reportedReasoningEffort: request.reasoningEffort }),
+    };
   },
 };
 
