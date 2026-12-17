@@ -37,7 +37,12 @@ test('adds one request method and two optional members, and changes nothing else
       expect(model.properties.reasoningEffortLevels).toEqual({
         type: 'array',
         maxItems: 32,
-        items: { type: 'string', minLength: 1, maxLength: 48, pattern: '^[a-z0-9][a-z0-9_-]*$' },
+        items: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 48,
+          pattern: '^[A-Za-z0-9][A-Za-z0-9_-]*$',
+        },
       });
       delete model.properties.reasoningEffortLevels;
       changed.push(method);
@@ -96,7 +101,7 @@ test.each(['protocol-v1.0.frozen.json', 'protocol-v1.frozen.json'])(
             promptCache: false,
             streaming: true,
           },
-          reasoningEffortLevels: ['low', 'xhigh', 'max'],
+          reasoningEffortLevels: ['low', 'xhigh', 'High'],
         },
       ],
     };

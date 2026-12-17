@@ -64,7 +64,7 @@ index 8906b21..656d5e8 100644
      } catch (error) {
        if (controller.signal.aborted) throw controller.signal.reason;
 diff --git a/packages/protocol/src/protocol.ts b/packages/protocol/src/protocol.ts
-index 5e33e3f..93c9ceb 100644
+index 5e33e3f..54f20c5 100644
 --- a/packages/protocol/src/protocol.ts
 +++ b/packages/protocol/src/protocol.ts
 @@ -40,7 +40,7 @@ export const SYNAPLUG_PROTOCOL = 1 as const;
@@ -97,19 +97,20 @@ index 5e33e3f..93c9ceb 100644
  });
  /** Inferred type of {@link initializeResultSchema}. */
  export type InitializeResult = z.infer<typeof initializeResultSchema>;
-@@ -968,6 +975,26 @@ export const chatParamsSchema = z.object({
+@@ -968,6 +975,27 @@ export const chatParamsSchema = z.object({
  /** Inferred type of {@link chatParamsSchema}. */
  export type ChatParams = z.infer<typeof chatParamsSchema>;
  
 +/**
 + * Protocol 1.2: the identifier of a reasoning effort level, 1 to 48 characters.
-+ * It is opaque and compared exactly: neither peer orders, maps or replaces it.
++ * It is the provider's own identifier, opaque and compared exactly, case
++ * included: neither peer orders, maps or replaces it.
 + */
 +export const effortIdentifierSchema = z
 +  .string()
 +  .min(1)
 +  .max(48)
-+  .regex(/^[a-z0-9][a-z0-9_-]*$/);
++  .regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/);
 +
 +/**
 + * Protocol 1.2: the params of `ai.chatWithEffort`. Those of `ai.chat`, with a
@@ -124,7 +125,7 @@ index 5e33e3f..93c9ceb 100644
  /** A model of an `ai.listModels` result. */
  export const modelEntrySchema = z.object({
    /**
-@@ -985,6 +1012,15 @@ export const modelEntrySchema = z.object({
+@@ -985,6 +1013,15 @@ export const modelEntrySchema = z.object({
    sources: capabilitySourcesSchema.optional(),
    /** Protocol 1.1: the origin of the capabilities tracked after v1 (`capabilitySourcesOf` merges them). */
    extraSources: extraCapabilitySourcesSchema.optional(),
@@ -140,7 +141,7 @@ index 5e33e3f..93c9ceb 100644
  });
  /** Inferred type of {@link modelEntrySchema}. */
  export type ModelEntry = z.infer<typeof modelEntrySchema>;
-@@ -1161,6 +1197,7 @@ export const REQUEST_SCHEMAS = {
+@@ -1161,6 +1198,7 @@ export const REQUEST_SCHEMAS = {
    'ai.testConnection': { params: testConnectionParamsSchema, result: testConnectionResultSchema },
    'ai.probeModel': { params: probeModelParamsSchema, result: probeModelResultSchema },
    'ai.chat': { params: chatParamsSchema, result: chatResultSchema },
@@ -149,7 +150,7 @@ index 5e33e3f..93c9ceb 100644
    ...MOCKUP_REQUEST_SCHEMAS,
    'host.secrets.get': { params: secretsGetParamsSchema, result: secretsGetResultSchema },
 diff --git a/packages/sdk/src/index.ts b/packages/sdk/src/index.ts
-index 4d8b068..a49c712 100644
+index 4d8b068..ddc8ea8 100644
 --- a/packages/sdk/src/index.ts
 +++ b/packages/sdk/src/index.ts
 @@ -9,6 +9,7 @@ import {
@@ -160,7 +161,7 @@ index 4d8b068..a49c712 100644
    type ConnectionDraft,
    type ConnectionView,
    type EditImageParams,
-@@ -92,6 +93,17 @@ export interface AiChatFamily {
+@@ -92,6 +93,20 @@ export interface AiChatFamily {
    ): Promise<ProbeModelResult>;
    chat(ctx: PluginContext, params: ChatParams, tools: ChatCallTools): Promise<ChatResult>;
  
@@ -168,6 +169,9 @@ index 4d8b068..a49c712 100644
 +   * Run a turn with exactly `params.request.reasoningEffort`, or fail. The SDK
 +   * advertises the method when this member exists, and calls it only with a
 +   * level that `listModels` gives for the model.
++   *
++   * When the provider reports another level, fail with {@link providerError}, `kind`
++   * `INVALID_REQUEST` and `providerCode` `reasoning_effort_mismatch`, even after fragments.
 +   */
 +  chatWithEffort?(
 +    ctx: PluginContext,
@@ -178,16 +182,16 @@ index 4d8b068..a49c712 100644
    generateImage?(
      ctx: PluginContext,
      params: GenerateImageParams,
-@@ -223,6 +235,8 @@ function serve(
+@@ -223,6 +238,8 @@ function serve(
  ): void {
    let init: InitializeParams | null = null;
    let connections: ConnectionView[] = [];
 +  // The last model list of each connection, to check an explicit effort before any inference.
-+  const listed = new Map<string, ListModelsResult>();
++  let listed = new Map<string, ListModelsResult>();
  
    if (hostVariable('NET_GUARD') === 'loopback') {
      installNetGuard(globalThis as { fetch?: typeof fetch }, (entry) =>
-@@ -301,10 +315,17 @@ function serve(
+@@ -301,10 +318,17 @@ function serve(
      if (definition.families['design.mockup'] && params.families.includes('design.mockup')) {
        families.push({ family: 'design.mockup', version: 1 });
      }
@@ -202,11 +206,11 @@ index 4d8b068..a49c712 100644
    });
    peer.on('connections.changed', ({ connections: next }) => {
      connections = next;
-+    listed.clear();
++    listed = new Map();
      definition.onConnectionsChanged?.(context);
    });
    peer.handle('$/ping', () => ({ ok: true as const }));
-@@ -316,9 +337,12 @@ function serve(
+@@ -316,9 +340,14 @@ function serve(
      }
      return null;
    });
@@ -214,15 +218,17 @@ index 4d8b068..a49c712 100644
 -    family().listModels(context, params, signal),
 -  );
 +  async function listModels(connectionId: string, signal: AbortSignal) {
++    // Kept from before the wait: a list asked for before a change is already stale.
++    const lists = listed;
 +    const result = await family().listModels(context, { connectionId }, signal);
-+    listed.set(connectionId, result);
++    lists.set(connectionId, result);
 +    return result;
 +  }
 +  peer.handle('ai.listModels', (params, { signal }) => listModels(params.connectionId, signal));
    peer.handle('ai.testConnection', (params, { signal }) =>
      family().testConnection(context, params, signal),
    );
-@@ -349,21 +373,39 @@ function serve(
+@@ -349,21 +378,39 @@ function serve(
        });
      return chat.editImage(context, params, progressTools(signal, id));
    });

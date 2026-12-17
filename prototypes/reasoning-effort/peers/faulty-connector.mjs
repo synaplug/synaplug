@@ -26,7 +26,10 @@ process.on('message', async ({ id, method, params }) => {
       reply({ result: null });
       return setTimeout(() => process.exit(0), 20);
     case 'ai.listModels':
-      return reply({ result: settings.list });
+      reply({ result: settings.list });
+      // What the next calls list, when the test gives it.
+      settings.list = settings.nextList ?? settings.list;
+      return;
   }
   await globalThis.fetch(settings.provider + '/received', {
     method: 'POST',

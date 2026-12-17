@@ -25,7 +25,7 @@ pnpm check
 
 ## Results
 
-Run on 2026-12-17 against commit `e3d20e8`: 33 tests pass on Node.js 22.24.0, 24.2.0 and 26.15.0.
+Run on 2026-12-17 against commit `e3d20e8`: 36 tests pass on Node.js 22.24.0, 24.2.0 and 26.15.0.
 
 | Host      | Connector | Result                                                                                              |
 | --------- | --------- | --------------------------------------------------------------------------------------------------- |
@@ -41,29 +41,29 @@ Run on 2026-12-17 against commit `e3d20e8`: 33 tests pass on Node.js 22.24.0, 24
 - With the patch applied to `packages/`, the tests of the host, of the SDK and of the example
   pass. In the protocol package, six tests fail: the freeze, the generated schemas and the version
   ranges. They are the tests an accepted proposal updates.
-- The tests detect eight faults injected one at a time, such as a fallback on `ai.chat`, a level
-  replaced by another or a list shared between connections.
+- The tests detect twelve faults injected one at a time, such as a fallback on `ai.chat`, a level
+  replaced by another, a list shared between connections or a mismatch returned as a success.
 
-## Points to settle in the proposal
+## What it changed in the proposal
 
-1. **When the host must list.** The text asks for "a matching model entry for that connection", but
-   not for one obtained in the current session. The prototype is strict in the host, which needs a
-   list from the session. Its SDK checks the current list of the connector, and lists by itself when
-   it has none.
-2. **When a list expires.** Nothing says that `connections.changed` makes the lists stale. The
-   prototype drops them in the SDK.
-3. **What a malformed list costs.** One invalid identifier, a duplicate or a 33rd level makes the
-   whole `ai.listModels` result invalid, and the proposed host ends the session. A published host
-   ignores the member.
-4. **Uppercase identifiers.** The text forwards "the exact identifier", but the pattern accepts
-   lowercase letters only. A connector cannot list a provider level named `High` without mapping it.
-5. **Which method for a legacy level.** When a connector lists `high`, both methods can carry it. The
-   prototype lets the caller choose.
-6. **What the provider applied.** The result has no member for it, so a host cannot confirm the
-   level. Either the connector must fail when the provider reports another level, or the result needs
-   an optional member.
-7. **Duplicates in the JSON Schema.** As for the other refinements of the protocol, the generated
-   schema does not express that the levels are distinct. The specification must say it.
+A first version of the prototype left seven points open. The proposal now settles them, and the
+prototype follows it.
 
-The specification also describes `ai.delta` as a fragment of an `ai.chat` answer. It must name the
-new method too.
+| Point                               | Rule of the proposal                                                                              |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------- |
+| When the host must list             | In the current session. The connector checks its own list and obtains one if it has none.         |
+| When a list expires                 | At each `connections.changed`, for both peers.                                                    |
+| What a malformed list costs         | The whole `ai.listModels` result is invalid. The proposed host then ends the session.             |
+| Uppercase identifiers               | Accepted. `high` and `High` are two identifiers.                                                  |
+| Which method carries a legacy level | Either one, when the list contains it. The host chooses.                                          |
+| What the provider applied           | The connector fails when the provider reports another level. No report: the level is unconfirmed. |
+| Distinct levels in the JSON Schema  | The generated schema does not express the rule, so each peer checks it.                           |
+
+## What it does not cover
+
+- The provider is a fake one. No real provider was called.
+- The host keeps the same connections for a whole session and never sends `connections.changed`. Only
+  the connector side of that rule is tested.
+- The comparison with the level the provider reports is in the test connector. The SDK documents the
+  rule but cannot check it for a connector.
+- How a host presents a level that the provider did not confirm.

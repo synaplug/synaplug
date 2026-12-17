@@ -40,8 +40,13 @@ export async function startProvider() {
   const server = createServer(async (request, response) => {
     let body = '';
     for await (const chunk of request) body += chunk;
-    (request.url === '/received' ? received : inferences).push(JSON.parse(body) as Call);
-    response.end();
+    const call = JSON.parse(body) as Call;
+    (request.url === '/received' ? received : inferences).push(call);
+    // The level the provider says it applied. `JSON.stringify` drops it when it is undefined.
+    let effort: string | null | undefined = call.effort;
+    if (call.model === 'substituted') effort = 'low';
+    if (call.model === 'unreported') effort = undefined;
+    response.end(JSON.stringify({ effort }));
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -118,7 +123,7 @@ interface Answer {
 /** A host that checks nothing: it sends any message and returns the raw answer. */
 export async function openRaw(
   connector: Exclude<Connector, 'faulty'>,
-  settings: { provider: string; levels: Levels; withoutEffort?: boolean },
+  settings: { provider: string; levels: Levels; withoutEffort?: boolean; slowList?: boolean },
 ) {
   const child = fork(bundles[connector], [], {
     execArgv: [],

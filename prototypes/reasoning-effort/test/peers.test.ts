@@ -17,6 +17,9 @@ const levels = {
     slow: ['max'],
     refused: ['max'],
     flood: ['max'],
+    cased: ['High', 'high'],
+    substituted: ['low', 'max'],
+    unreported: ['max'],
   },
   second: { deep: ['low'] },
 };
@@ -150,10 +153,13 @@ describe('proposed host, proposed connector', () => {
     expect(models.map((m) => m.reasoningEffortLevels)).toEqual(
       Object.values(levels.first).map((l) => l ?? undefined),
     );
-    for (const effort of levels.first.deep) {
+    const sent = (['deep', 'cased'] as const).flatMap((model) =>
+      levels.first[model].map((effort) => [model, effort]),
+    );
+    for (const [model, effort] of sent) {
       const deltas: string[] = [];
       expect(
-        await session.call('ai.chatWithEffort', chat('deep', effort) as never, {
+        await session.call('ai.chatWithEffort', chat(model, effort) as never, {
           onDelta: async (d) => {
             await delay(d.text === 'plan' ? 20 : 1);
             deltas.push(`${d.type}:${d.text}`);
@@ -163,9 +169,9 @@ describe('proposed host, proposed connector', () => {
       expect(deltas).toEqual(['thinking:plan', 'delta:a', 'delta:b']);
     }
     await session.call('ai.chat', chat('deep') as never);
-    expect(provider.inferences.map((c) => [c.method, c.effort])).toEqual([
-      ...levels.first.deep.map((effort) => ['ai.chatWithEffort', effort]),
-      ['ai.chat', null],
+    expect(provider.inferences).toEqual([
+      ...sent.map(([model, effort]) => ({ method: 'ai.chatWithEffort', model, effort })),
+      { method: 'ai.chat', model: 'deep', effort: null },
     ]);
   });
 
@@ -188,6 +194,8 @@ describe('proposed host, proposed connector', () => {
   });
 
   test('refuses a level until this session has listed the models', async () => {
+    // What an earlier session listed does not count.
+    await list(await open('proposed', 'proposed', settings));
     const session = await open('proposed', 'proposed', settings);
     const call = () => session.call('ai.chatWithEffort', chat('deep', 'max') as never);
     await expect(call()).rejects.toThrow('effort_not_listed');
@@ -232,6 +240,31 @@ describe('proposed host, proposed connector', () => {
       { method: 'ai.chatWithEffort', model: 'refused', effort: 'max' },
     ]);
   });
+
+  test('fails when the provider reports another level, even after fragments', async () => {
+    const session = await open('proposed', 'proposed', settings);
+    await list(session);
+    const deltas: string[] = [];
+    await expect(
+      session.call('ai.chatWithEffort', chat('substituted', 'max') as never, {
+        onDelta: (d) => void deltas.push(d.text),
+      }),
+    ).rejects.toMatchObject({
+      code: RPC_ERRORS.PROVIDER_ERROR,
+      data: { kind: 'INVALID_REQUEST', providerCode: 'reasoning_effort_mismatch' },
+    });
+    expect(deltas).toEqual(['plan', 'a', 'b']);
+    expect(provider.inferences).toEqual([
+      { method: 'ai.chatWithEffort', model: 'substituted', effort: 'max' },
+    ]);
+    // The level it applies, a provider that reports none, and the unchanged legacy method.
+    for (const [method, model, effort] of [
+      ['ai.chatWithEffort', 'substituted', 'low'],
+      ['ai.chatWithEffort', 'unreported', 'max'],
+      ['ai.chat', 'substituted', 'high'],
+    ] as const)
+      expect(await session.call(method, chat(model, effort) as never)).toEqual(answer);
+  });
 });
 
 describe('a peer that breaks the rules', () => {
@@ -251,10 +284,11 @@ describe('a peer that breaks the rules', () => {
     },
     ...(reasoningEffortLevels !== undefined && { reasoningEffortLevels }),
   });
-  const faulty = (advertised: unknown, listed?: unknown) => ({
+  const faulty = (advertised: unknown, listed?: unknown, next = listed) => ({
     provider: provider.url,
     initialize: advertised === undefined ? {} : { extendedReasoningEffort: advertised },
     list: { models: [entry(listed)] },
+    nextList: { models: [entry(next)] },
   });
 
   test.each([undefined, false])(
@@ -281,9 +315,19 @@ describe('a peer that breaks the rules', () => {
     ]);
   });
 
+  test('changes its list: only the latest one counts', async () => {
+    const session = await open('proposed', 'faulty', faulty(true, ['max'], ['low']));
+    await list(session);
+    await list(session);
+    await expect(session.call('ai.chatWithEffort', chat('deep', 'max') as never)).rejects.toThrow(
+      'effort_not_listed',
+    );
+    expect(provider.received).toEqual([]);
+  });
+
   test.each([
     ['an empty identifier', ['']],
-    ['an uppercase identifier', ['High']],
+    ['an identifier with a space', ['very high']],
     ['an identifier of 49 characters', ['a'.repeat(49)]],
     ['a duplicate', ['max', 'max']],
     ['33 levels', Array.from({ length: 33 }, (_, i) => `l${i}`)],
@@ -335,6 +379,26 @@ describe('a peer that breaks the rules', () => {
     expect(await call('xhigh')).toBe(RPC_ERRORS.INVALID_PARAMS);
     expect(await call('low')).toBeUndefined();
     expect(provider.inferences.map((c) => c.effort)).toEqual(['xhigh', 'low']);
+  });
+
+  test('a list asked for before a change of connections does not count after it', async () => {
+    const peer = await raw('proposed', { ...settings, slowList: true });
+    peer.notify('connections.changed', {
+      connections: [
+        { id: 'first', name: 'first', settings: { levels: '{"deep":["max"]}' }, secretsSet: [] },
+      ],
+    });
+    const pending = peer.call('ai.listModels', { connectionId: 'first' });
+    peer.notify('connections.changed', {
+      connections: [
+        { id: 'first', name: 'first', settings: { levels: '{"deep":["low"]}' }, secretsSet: [] },
+      ],
+    });
+    expect(JSON.stringify((await pending).result)).toContain('"reasoningEffortLevels":["max"]');
+    expect((await peer.call('ai.chatWithEffort', chat('deep', 'max'))).error?.code).toBe(
+      RPC_ERRORS.INVALID_PARAMS,
+    );
+    expect(provider.inferences).toEqual([]);
   });
 
   test('a proposed SDK without an implementation neither advertises nor serves the method', async () => {

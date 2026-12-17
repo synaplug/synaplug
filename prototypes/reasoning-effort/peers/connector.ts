@@ -30,13 +30,19 @@ async function infer(
     body: JSON.stringify({ method, model, effort: effort ?? null }),
     signal,
   });
-  await response.arrayBuffer();
+  const reported = (await response.json()) as { effort?: string | null };
   if (model === 'refused') throw providerError('Level refused', { kind: 'INVALID_REQUEST' });
   emitDelta('plan', 'thinking');
   emitDelta('a');
   if (model === 'slow') await delay(60_000, undefined, { signal });
   if (model === 'flood') for (let i = 0; i < 300; i++) emitDelta('more');
   emitDelta('b');
+  // Checked last, as with a provider that reports the level at the end of its answer.
+  if (method === 'ai.chatWithEffort' && reported.effort && reported.effort !== effort)
+    throw providerError('The provider applied another level', {
+      kind: 'INVALID_REQUEST',
+      providerCode: 'reasoning_effort_mismatch',
+    });
   return {
     content: [{ type: 'text', text: 'ab' }],
     finishReason: 'stop',
@@ -52,6 +58,7 @@ const chat: AiChatFamily = {
       typeof own === 'string'
         ? (JSON.parse(own) as Levels[string])
         : ((ctx.settings.levels as Levels)[connectionId] ?? {});
+    if (ctx.settings.slowList) await delay(50);
     return {
       models: Object.entries(models).map(([id, levels]) => ({
         id,
