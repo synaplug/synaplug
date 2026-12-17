@@ -43,7 +43,7 @@ export const EXAMPLE_HOST: ManifestProduct = {
 ```
 
 Without a `protocol` field, `ManifestProduct` stands for a host that serves the protocol version
-of the package, `SYNAPLUG_PROTOCOL_API` (`1.1.0`).
+of the package, `SYNAPLUG_PROTOCOL_API` (`1.2.0`).
 
 ## 2. Read and judge the manifest
 

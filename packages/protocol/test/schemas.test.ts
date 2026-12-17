@@ -50,7 +50,7 @@ describe('schemas/: generated JSON Schemas', () => {
   });
 
   it('the protocol file covers every method and notification, as frozen', () => {
-    const defs = JSON.parse(files['protocol-v1.1.schema.json']).$defs as Record<string, unknown>;
+    const defs = JSON.parse(files['protocol-v1.2.schema.json']).$defs as Record<string, unknown>;
     for (const method of [...main.CORE_REQUESTS, ...main.PLUGIN_REQUESTS]) {
       expect(defs[`${method}.params`], method).toEqual(
         withoutDraft(FROZEN.requests[method].params),
@@ -74,7 +74,7 @@ describe('schemas/: generated JSON Schemas', () => {
 
   it('a message validates against a method schema through a JSON Pointer', () => {
     const ajv = new Ajv2020({ strict: true, validateFormats: false });
-    ajv.addSchema(read('protocol-v1.1.schema.json'), 'protocol');
+    ajv.addSchema(read('protocol-v1.2.schema.json'), 'protocol');
     const cancel = ajv.getSchema('protocol#/$defs/$~1cancelRequest.params');
     expect(cancel?.({ id: 3 })).toBe(true);
     expect(cancel?.({})).toBe(false);

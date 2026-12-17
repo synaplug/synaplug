@@ -1,11 +1,11 @@
 # Unspecified points and known limitations
 
-This page collects, by topic, every point that protocol 1.1 leaves unspecified and every known limitation of its schemas and reference implementation. Each item links to the section where the point is detailed; when several pages discuss it, every one is linked. The boxes on those pages are the reference: this page only summarizes them.
+This page collects, by topic, every point that protocol 1.2 leaves unspecified and every known limitation of its schemas and reference implementation. Each item links to the section where the point is detailed; when several pages discuss it, every one is linked. The boxes on those pages are the reference: this page only summarizes them.
 
 The two kinds of points are defined in the [conventions of this specification](overview.md#conventions-of-this-specification):
 
 - **Unspecified.** The code does not define the point. An implementation cannot rely on any particular behavior there.
-- **Known limitation.** The schemas or the reference implementation fix a behavior today, but that behavior is debatable. It is part of protocol 1.1 as frozen.
+- **Known limitation.** The schemas or the reference implementation fix a behavior today, but that behavior is debatable. It is part of protocol 1.2 as frozen.
 
 A change to any of these points goes through the [proposal process](../proposals/README.md).
 
@@ -72,7 +72,7 @@ A change to any of these points goes through the [proposal process](../proposals
 
 ## Version and family negotiation
 
-- **Unspecified.** No negotiation algorithm is written: what a connector does when `protocolVersion` is absent, lower or newer than its own version, whether a host may send 1.1 requests to a connector whose manifest has no `protocol` range, and how either side reacts to a mismatch. See [overview.md](overview.md#the-life-of-a-session), [lifecycle.md](lifecycle.md#version-negotiation), [versioning.md](versioning.md#announcing-versions-at-initialize).
+- **Unspecified.** No negotiation algorithm is written: what a connector does when `protocolVersion` is absent, lower or newer than its own version, whether a host may send 1.1 requests to a connector whose manifest has no `protocol` range (`ai.chatWithEffort` must be advertised in the `initialize` result), and how either side reacts to a mismatch. See [overview.md](overview.md#the-life-of-a-session), [lifecycle.md](lifecycle.md#version-negotiation), [versioning.md](versioning.md#announcing-versions-at-initialize).
 - **Unspecified.** The `initialize` result carries no protocol version: the host learns the connector's version only from the manifest's `protocol` range. See [versioning.md](versioning.md#announcing-versions-at-initialize).
 - **Unspecified.** Which families the host lists in `initialize` (names only), which ones the connector returns (name and version pairs), and what the host does when a family it expects is missing or has another version. The guides make one choice each. See [lifecycle.md](lifecycle.md#families), [versioning.md](versioning.md#announcing-versions-at-initialize), [minimal-connector.md](../guides/minimal-connector.md#3-initialize), [minimal-host.md](../guides/minimal-host.md#5-open-the-session).
 - **Unspecified.** The format of `locale` (no BCP 47 check), of `product.api` and `product.version` (no semver check), and the content and purpose of the `settings` record of `initialize`. See [lifecycle.md](lifecycle.md#params), [overview.md](overview.md#the-life-of-a-session).
@@ -120,7 +120,7 @@ A change to any of these points goes through the [proposal process](../proposals
 ## The `ai.chat` family
 
 - **Unspecified.** Whether `model` carries `ModelEntry.id` as listed (without the host's prefix) or another form, and what a connector does when `capabilities` contradicts its own view of the model. See [ai-chat.md](ai-chat.md#params-chatparamsschema-type-chatparams).
-- **Unspecified.** The meaning of `agentType` and the use of `promptCacheKey`; the defaults when `temperature`, `maxTokens` or `reasoningEffort` is absent; whether a `reasoningEffort` that the connector does not forward makes the request an error; the unit of `maxTokens` and the order of `messages`. See [ai-chat.md](ai-chat.md#the-request).
+- **Unspecified.** The meaning of `agentType` and the use of `promptCacheKey`; the defaults when `temperature`, `maxTokens` or `reasoningEffort` is absent; whether a `reasoningEffort` that the connector does not forward makes an `ai.chat` request an error (`ai.chatWithEffort` defines it); the unit of `maxTokens` and the order of `messages`. See [ai-chat.md](ai-chat.md#the-request).
 - **Unspecified.** Which content blocks each role may carry (for example where a `tool_result` sits), and whether consecutive messages may share a role. See [ai-chat.md](ai-chat.md#messages).
 - **Unspecified.** Whether `image` block data is valid base64 matching `mediaType`, and what happens with an `image` block for a model whose `vision` is `false`. See [ai-chat.md](ai-chat.md#image), [models.md](models.md#capabilities).
 - **Known limitation.** A `tool_result` is a single string: it cannot carry images or structured blocks. See [ai-chat.md](ai-chat.md#tool_result).
@@ -139,8 +139,11 @@ A change to any of these points goes through the [proposal process](../proposals
 
 - **Unspecified.** The unit of `contextWindow` and `maxOutput`, whether one includes the other, how a host treats `tools: "unknown"`, and whether `vision: false` forbids `image` blocks. See [models.md](models.md#capabilities).
 - **Known limitation.** A model with `text: false` (images only) must still declare `contextWindow`, `maxOutput`, tool support and the other text capabilities: the protocol gives no neutral value. See [models.md](models.md#example).
-- **Unspecified.** How `ModelEntry.origin` relates to the per-field origins (`sources`, `extraSources`), and why the entry origin has no `default` value. `promptCache`, `streaming` and `reasoningEffort` have no tracked origin. See [models.md](models.md#origin-per-field).
+- **Unspecified.** How `ModelEntry.origin` relates to the per-field origins (`sources`, `extraSources`), and why the entry origin has no `default` value. `promptCache`, `streaming` and `reasoningEffort` have no tracked origin outside the `evidence` of a model. See [models.md](models.md#origin-per-field).
 - **Known limitation.** The bound of 32 keys of `extraSources` is a zod refinement that the generated JSON Schema does not express. See [models.md](models.md#origin-per-field).
+- **Known limitation.** That the levels of `reasoningEffortLevels` are distinct is a zod refinement that the generated JSON Schema does not express. See [models.md](models.md#effort-levels).
+- **Known limitation.** One malformed entry, such as a limit of zero in `evidence`, makes the whole `ai.listModels` result invalid. See [models.md](models.md#ailistmodels).
+- **Known limitation.** No schema checks that the `capabilities` of a model deny what its `evidence` denies. See [models.md](models.md#what-an-older-host-is-told).
 - **Unspecified.** Whether the merge and split rules of `capabilitySourcesOf` and `wireCapabilitySources` bind every implementation or only describe the reference code. See [models.md](models.md#capabilitysourcesof-and-wirecapabilitysources).
 - **Unspecified.** The form of the prefix a host adds to a model id and the rule that builds it; model ids need not be unique in a list, and no order is defined. See [models.md](models.md#model-entry).
 - **Unspecified.** For a connection draft: the meaning of a `null` secret, whether the connector reads the draft secrets instead of calling `host.secrets.get`, that it must not keep the draft, whether a test may make a paid call, and the number of entries of `settings` and `secrets`. See [models.md](models.md#connection-draft), [models.md](models.md#limits).
@@ -232,6 +235,6 @@ A change to any of these points goes through the [proposal process](../proposals
 - **Known limitation.** The compatibility test compares only `enum`, `const` and `required`: a narrowed bound, a tightened pattern or a changed type is not reported by it. See [versioning.md](versioning.md#what-the-test-checks).
 - **Known limitation.** Manifest compatibility holds in one direction only: a manifest that uses a 1.1 field (`protocol`, `permissions.files`, `permissions.processes`, `permissions.env`) or omits `products` is invalid for a 1.0 host. See [versioning.md](versioning.md#what-the-test-checks).
 - **Known limitation.** The freeze compares JSON Schemas, so it does not see a change to a zod refinement (image byte bounds, serialized sizes, the 32 keys of `extraSources`, the path and name rules). See [versioning.md](versioning.md#freeze).
-- **Known limitation.** The current frozen copy is named `protocol-v1.frozen.json` while it holds API 1.1. See [versioning.md](versioning.md#freeze).
+- **Known limitation.** The current frozen copy is named `protocol-v1.frozen.json` while it holds API 1.2. See [versioning.md](versioning.md#freeze).
 - **Known limitation.** The frozen copies are not part of the published npm package: the 1.0 schemas are available from the repository only. See [conformance.md](conformance.md#the-frozen-copies).
 - **Unspecified.** No test checks that the package version and `SYNAPLUG_PROTOCOL_API` agree. See [versioning.md](versioning.md#npm-package-version).

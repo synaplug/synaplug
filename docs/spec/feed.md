@@ -269,7 +269,7 @@ The host describes itself with a `CatalogProduct`:
 | `id`       | string                             | yes      | Short name of the host product, matched against keys of `products`.             |
 | `api`      | string                             | yes      | The host's connector API version, matched against `products[id].api`.           |
 | `families` | `Readonly<Record<string, number>>` | yes      | The families the host serves, with their version.                               |
-| `protocol` | string                             | no       | The protocol API version served; defaults to `SYNAPLUG_PROTOCOL_API` (`1.1.0`). |
+| `protocol` | string                             | no       | The protocol API version served; defaults to `SYNAPLUG_PROTOCOL_API` (`1.2.0`). |
 
 `servesProduct(entry, product): boolean` is `true` when:
 

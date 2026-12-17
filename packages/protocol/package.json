@@ -1,6 +1,6 @@
 {
   "name": "@synaplug/protocol",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Schemas and reference JSON-RPC peer for the Synaplug connector protocol: synaplug/1 manifests, permissions and the host-connector message set.",
   "keywords": [
     "synaplug",

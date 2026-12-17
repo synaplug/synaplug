@@ -1,8 +1,8 @@
 # The `ai.chat` family: conversations
 
 The `ai.chat` family (version 1) lets a host send a conversation to a model served by a connector
-and get the model's answer back. This page defines the `ai.chat` request, the messages and content
-blocks it carries, the tools a model may call, the `ai.delta` notifications that stream an answer,
+and get the model's answer back. This page defines the `ai.chat` request, its variant with an
+explicit reasoning effort (`ai.chatWithEffort`), the messages and content blocks it carries, the tools a model may call, the `ai.delta` notifications that stream an answer,
 the result with its usage and cost, and the `PROVIDER_ERROR` failures. Model listing, connection
 tests and model probes, which belong to the same family, are defined in [Models](models.md).
 
@@ -17,10 +17,11 @@ The code names the two peers after their role: `core` is the host and `plugin` i
 (`CORE_REQUESTS` are the requests the host sends to the connector, `PLUGIN_NOTIFICATIONS` the
 notifications the connector sends to the host). The prose below says "host" and "connector".
 
-| Message    | Kind         | Direction        | Listed in              |
-| ---------- | ------------ | ---------------- | ---------------------- |
-| `ai.chat`  | request      | host → connector | `CORE_REQUESTS`        |
-| `ai.delta` | notification | connector → host | `PLUGIN_NOTIFICATIONS` |
+| Message                   | Kind         | Direction        | Listed in              |
+| ------------------------- | ------------ | ---------------- | ---------------------- |
+| `ai.chat`                 | request      | host → connector | `CORE_REQUESTS`        |
+| `ai.chatWithEffort` (1.2) | request      | host → connector | `CORE_REQUESTS`        |
+| `ai.delta`                | notification | connector → host | `PLUGIN_NOTIFICATIONS` |
 
 - Every message MUST validate against the schemas of `REQUEST_SCHEMAS` (params and result) and
   `NOTIFICATION_SCHEMAS`. The reference peer, `RpcPeer`, validates every message it receives and
@@ -28,14 +29,15 @@ notifications the connector sends to the host). The prose below says "host" and 
   receiver checks them), and treats an invalid message as a fault of the other peer.
 - Object members that a schema does not list are accepted and dropped: the reference schemas are
   non-strict `zod` objects, and the generated JSON Schemas do not set `additionalProperties`. This
-  is what lets a 1.1 message pass through a 1.0 peer.
+  is what lets a message of a later version pass through an older peer.
 - String bounds count characters (Unicode code points, as zod counts them), not bytes; see
   [Units](limits.md#units).
 - "integer" means a JSON number with no fractional part, within the safe integer range
   (±9,007,199,254,740,991).
 - The JSON Schema of every message is in
-  [`protocol-v1.1.schema.json`](../../packages/protocol/schemas/protocol-v1.1.schema.json), under
-  `$defs`: `ai.chat.params`, `ai.chat.result`, `ai.delta.params` and `providerErrorData`. The `zod`
+  [`protocol-v1.2.schema.json`](../../packages/protocol/schemas/protocol-v1.2.schema.json), under
+  `$defs`: `ai.chat.params`, `ai.chat.result`, the same for `ai.chatWithEffort`,
+  `ai.delta.params` and `providerErrorData`. The `zod`
   schemas remain the reference.
 
 The family also holds the image generation methods `ai.generateImage` and `ai.editImage`
@@ -86,7 +88,8 @@ No field has a default value in the schema.
 
 The model capability `reasoningEffort` ([Models](models.md#capabilities)) tells whether the
 connector forwards `reasoningEffort` to the provider; when that capability is absent, the connector
-forwards it if the model has `reasoning`.
+forwards it if the model has `reasoning`. To ask for a level outside these three, see
+[`ai.chatWithEffort`](#aichatwitheffort).
 
 > **Unspecified.** The code gives no meaning to `agentType` beyond its type, and does not define
 > how a connector uses `promptCacheKey`. It does not say what happens when `temperature`,
@@ -314,20 +317,110 @@ a host may estimate the cost from the token counters and the declared price, as
 > `reasoningTokens`. Nor does it say whether `priceUsd` must include the cache costs, or how a
 > connector reports a price it only learns after the response.
 
+## `ai.chatWithEffort`
+
+Protocol 1.2. A request from the host to the connector: run the same turn as `ai.chat`, with exactly
+the reasoning effort the host asks for. A model may offer levels that `low`, `medium` and `high` do
+not name. `ai.chat` cannot carry them: its list is closed, and an older connector would drop a new
+member and run with its default. See [proposal 0001](../proposals/0001-reasoning-effort.md).
+
+### Params (`chatWithEffortParamsSchema`, type `ChatWithEffortParams`)
+
+Those of `ai.chat`, except that `request.reasoningEffort` is required and takes any effort identifier
+(`effortIdentifierSchema`): a string of 1 to 48 characters matching `^[A-Za-z0-9][A-Za-z0-9_-]*$`.
+
+An identifier is the provider's own, unchanged. It is opaque and compared exactly, case included:
+`high` and `High` are two identifiers. Neither peer orders, maps or replaces it.
+
+The result (`chatResultSchema`), the `ai.delta` and `$/progress` notifications and the cancellation
+are those of `ai.chat`, which is unchanged.
+
+### When the host may send it
+
+1. The connector answered `initialize` with `extendedReasoningEffort: true`
+   ([Lifecycle](lifecycle.md#result)). It MUST do so only when it implements the method.
+2. The host listed the models of the connection in the current session. A list kept from an earlier
+   session does not count.
+3. The latest list gives the level for this model, in
+   [`reasoningEffortLevels`](models.md#effort-levels), and the evidence of the model does not deny
+   adjustable effort. `effortLevelsOf` gives the levels that remain.
+
+A `connections.changed` notification makes every earlier list stale, for both peers and whichever
+connections it carries: the host MUST list again before it sends a level.
+
+The connector checks the level against its own current list, and obtains that list if it has none.
+It answers `INVALID_PARAMS` before any inference to a level that is absent, malformed or not listed.
+
+When the host asks for no level, it uses `ai.chat` without `reasoningEffort`. When a list contains
+`low`, `medium` or `high`, either method can carry that level and the host chooses. Only
+`ai.chatWithEffort` gives the guarantees of this section.
+
+### The level the provider applied
+
+The connector MUST forward the exact identifier or fail. When the provider reports the level it
+applied and it is another one, the call fails, even after fragments were sent: the connector never
+returns such an answer as a success. The provider has run by then, so the call may be billed.
+
+When the provider reports no level, the call succeeds and the host MUST NOT present the level as
+confirmed.
+
+### Failures
+
+| Situation                                    | Error                                                                                           |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| The level is absent, malformed or not listed | `INVALID_PARAMS`, before any inference                                                          |
+| The connector does not implement the method  | `METHOD_NOT_FOUND`, before any inference                                                        |
+| The provider refuses the level               | `PROVIDER_ERROR`, as for `ai.chat`                                                              |
+| The provider reports another level           | `PROVIDER_ERROR` with `kind: "INVALID_REQUEST"` and `providerCode: "reasoning_effort_mismatch"` |
+
+The host surfaces the failure. It MUST NOT retry with `ai.chat` or with another level.
+
+### Example
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 11,
+  "method": "ai.chatWithEffort",
+  "params": {
+    "connectionId": "conn-1",
+    "model": "acme-chat-large",
+    "request": {
+      "systemPrompt": "You are concise.",
+      "messages": [{ "role": "user", "content": [{ "type": "text", "text": "Plan the week." }] }],
+      "reasoningEffort": "xhigh",
+      "stream": true
+    }
+  }
+}
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 11,
+  "error": {
+    "code": -32001,
+    "message": "The provider applied another level",
+    "data": { "kind": "INVALID_REQUEST", "providerCode": "reasoning_effort_mismatch" }
+  }
+}
+```
+
 ## Streaming: `ai.delta`
 
 A connector streams an answer with `ai.delta` notifications, sent while it serves the `ai.chat`
-request (the reference test does so for a request with `stream: true`). Each one carries a
-fragment of the answer and is tied to the `ai.chat` request by its `id`. The final answer still
-comes as the `ai.chat` result.
+or `ai.chatWithEffort` request (the reference test does so for a request with `stream: true`).
+Each one carries a fragment of the answer and is tied to the request by its `id`. The final answer
+still comes as the result of the request.
 
 ### Params (`deltaParamsSchema`, type `DeltaParams`)
 
-| Field  | Type              | Required | Constraints                              | Description                                 |
-| ------ | ----------------- | -------- | ---------------------------------------- | ------------------------------------------- |
-| `id`   | integer or string | yes      | integer, or a string of at most 64 chars | The JSON-RPC `id` of the `ai.chat` request. |
-| `type` | string            | yes      | `delta` or `thinking`                    | The kind of fragment.                       |
-| `text` | string            | yes      | at most 1,048,576 chars; may be empty    | The fragment.                               |
+| Field  | Type              | Required | Constraints                              | Description                                                        |
+| ------ | ----------------- | -------- | ---------------------------------------- | ------------------------------------------------------------------ |
+| `id`   | integer or string | yes      | integer, or a string of at most 64 chars | The JSON-RPC `id` of the `ai.chat` or `ai.chatWithEffort` request. |
+| `type` | string            | yes      | `delta` or `thinking`                    | The kind of fragment.                                              |
+| `text` | string            | yes      | at most 1,048,576 chars; may be empty    | The fragment.                                                      |
 
 The two kinds of fragment:
 
@@ -389,6 +482,10 @@ into a connection state ([Models](models.md#connection-state-of-a-failure)).
 For image generation, the code states that a moderation refusal has no class of its own: the
 connector returns `kind: "INVALID_REQUEST"` with `providerCode: "content_policy_violation"`.
 
+For `ai.chatWithEffort`, a provider that reports another level than the one requested is a failure:
+`kind: "INVALID_REQUEST"` with `providerCode: "reasoning_effort_mismatch"`
+([above](#the-level-the-provider-applied)).
+
 ```json
 {
   "jsonrpc": "2.0",
@@ -418,7 +515,8 @@ connector returns `kind: "INVALID_REQUEST"` with `providerCode: "content_policy_
 
 ### Other failures of `ai.chat`
 
-These come from the JSON-RPC envelope and the reference peer ([`jsonRpc.ts`](../../packages/protocol/src/jsonRpc.ts),
+They apply to `ai.chatWithEffort` as well, with `chatWithEffortParamsSchema`. They come from the
+JSON-RPC envelope and the reference peer ([`jsonRpc.ts`](../../packages/protocol/src/jsonRpc.ts),
 [`rpcPeer.ts`](../../packages/protocol/src/rpcPeer.ts)):
 
 | Situation                                                              | Reference behaviour                                                                                                                                           |
@@ -463,6 +561,7 @@ The bounds that apply to an `ai.chat` exchange. Those with a name are in `PROTOC
 | `provider_state.provider`                                 | 1 to 128 chars   |                                      |
 | `agentType`                                               | 64 chars         |                                      |
 | `promptCacheKey`                                          | 256 chars        |                                      |
+| `reasoningEffort` of `ai.chatWithEffort`                  | 1 to 48 chars    |                                      |
 | `temperature`                                             | 0 to 2           |                                      |
 | `maxTokens`                                               | 1 to 1,000,000   |                                      |
 | `ai.delta` text                                           | 1,048,576 chars  |                                      |

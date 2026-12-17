@@ -8,12 +8,33 @@ of the protocol is described in [GOVERNANCE.md](GOVERNANCE.md#compatibility-rule
 
 ## [Unreleased]
 
+Protocol API 1.2.0, compatible with 1.1 and 1.0. See
+[Moving to 1.2](docs/spec/versioning.md#moving-to-12).
+
 ### Added
 
+- Explicit reasoning effort ([proposal 0001](docs/proposals/0001-reasoning-effort.md)): the
+  `ai.chatWithEffort` request, `extendedReasoningEffort` in the `initialize` result and
+  `reasoningEffortLevels` in a model entry. A connector forwards a listed level exactly, or fails.
+- Model evidence ([proposal 0002](docs/proposals/0002-model-evidence.md)): the optional `evidence` of a
+  model entry tells what the connector knows about the model and what it can carry. `evidenceSupport`,
+  `evidenceLimit`, `evidenceWithFindings`, `effortLevelsOf` and `entryWithinEvidence` read it.
+- `@synaplug/sdk` 0.4.0: the optional `chatWithEffort` of a chat family. The SDK advertises it and checks
+  each level against the current model list. It lowers the capabilities of a model to its evidence.
+- `@synaplug/host` 0.2.0: `ai.chatWithEffort`, only for a level listed in the same session.
+- A frozen copy of the protocol 1.1 message shapes, which the compatibility test runs as an older peer.
 - Host and SDK integration coverage for capability sources and correlated tool results.
 - `@synaplug/sdk` provides a connector runtime and a separate `@synaplug/sdk/pack` entry point.
 - `@synaplug/host` verifies signed packages and runs trusted connectors in Node.js child processes.
 - Maintainers can simulate and publish each npm package independently.
+
+### Changed
+
+- `@synaplug/sdk` and `@synaplug/host` need `@synaplug/protocol` 1.2.
+- `@synaplug/sdk` names the model and the member when a model list is malformed, instead of
+  `result out of contract for ai.listModels`. The code is still `INTERNAL_ERROR`.
+- The JSON Schema file of the messages is `protocol-v1.2.schema.json`. The package no longer ships
+  `protocol-v1.1.schema.json`.
 
 ## [1.1.0] - 2026-12-08
 

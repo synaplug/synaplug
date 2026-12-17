@@ -2,7 +2,7 @@
 
 # Variable: SYNAPLUG\_PROTOCOL\_API
 
-> `const` **SYNAPLUG\_PROTOCOL\_API**: `"1.1.0"`
+> `const` **SYNAPLUG\_PROTOCOL\_API**: `"1.2.0"`
 
 The protocol API version this code implements (semver): a manifest targets it
 through its `protocol` range. The major follows `SYNAPLUG_PROTOCOL`; the minor

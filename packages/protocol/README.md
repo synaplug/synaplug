@@ -1,6 +1,6 @@
 # @synaplug/protocol
 
-The reference definition of the Synaplug connector protocol, version 1.1: the JSON-RPC
+The reference definition of the Synaplug connector protocol, version 1.2: the JSON-RPC
 messages a host and a connector exchange, a reference JSON-RPC peer, the `synaplug/1`
 manifest, the permission model, and the signed update feed format.
 
@@ -29,6 +29,7 @@ npm install @synaplug/protocol zod
 | JSON-RPC         | `classifyRpcMessage`, the envelope schemas, `RPC_ERRORS` (JSON-RPC 2.0 codes plus `REQUEST_CANCELLED`, `PROVIDER_ERROR`, `HOST_REFUSED`, `NOT_IMPLEMENTED`), message builders.                          |
 | Protocol         | `SYNAPLUG_PROTOCOL`, `SYNAPLUG_PROTOCOL_API`, the method lists by direction, `REQUEST_SCHEMAS` and `NOTIFICATION_SCHEMAS` (params and result of every method), the `ai.chat` family, `PROTOCOL_LIMITS`. |
 | Image generation | `ai.generateImage` and `ai.editImage` (protocol 1.1), a capability of an `ai.chat` model.                                                                                                               |
+| Model evidence   | `evidenceSupport`, `evidenceLimit`, `evidenceWithFindings`, `effortLevelsOf` and `entryWithinEvidence` (protocol 1.2): how to read what a connector knows about a model.                                |
 | Mockups          | The `design.mockup` family.                                                                                                                                                                             |
 | Manifest         | `manifestSchema`, `readManifest`, `judgeCompatibility`, `rangeCovers`, `isNewerVersion`.                                                                                                                |
 | Permissions      | `permissionsSchema`, `permissionLevelOf`, and the consent helpers (`consentScopeOf`, `needsConsent`, `consentCovers`).                                                                                  |
@@ -100,7 +101,7 @@ const verdict = readManifest(manifest, host);
 if (verdict.ok) console.log(verdict.families); // [ { family: 'ai.chat', version: 1 } ]
 
 console.log(readManifest({ ...manifest, protocol: '^2.0.0' }, host));
-// { ok: false, refusal: { reason: 'protocol_not_covered', wanted: '^2.0.0', protocol: '1.1.0' } }
+// { ok: false, refusal: { reason: 'protocol_not_covered', wanted: '^2.0.0', protocol: '1.2.0' } }
 ```
 
 ### Run a peer
@@ -185,7 +186,7 @@ schemas:
 
 | File                                                   | Contents                                                                                                    |
 | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| `@synaplug/protocol/schemas/protocol-v1.1.schema.json` | Every method and notification, the JSON-RPC envelope, the error codes and the `data` of a `PROVIDER_ERROR`. |
+| `@synaplug/protocol/schemas/protocol-v1.2.schema.json` | Every method and notification, the JSON-RPC envelope, the error codes and the `data` of a `PROVIDER_ERROR`. |
 | `@synaplug/protocol/schemas/manifest-v1.schema.json`   | The `synaplug/1` manifest.                                                                                  |
 | `@synaplug/protocol/schemas/catalog-v1.schema.json`    | The update feed (`catalog.json`, format 1).                                                                 |
 
@@ -196,7 +197,7 @@ written `~1` in a JSON Pointer: `#/$defs/$~1ping.result`.
 
 ```js
 import { Ajv2020 } from 'ajv/dist/2020.js';
-import protocol from '@synaplug/protocol/schemas/protocol-v1.1.schema.json' with { type: 'json' };
+import protocol from '@synaplug/protocol/schemas/protocol-v1.2.schema.json' with { type: 'json' };
 
 const ajv = new Ajv2020({ strict: true, validateFormats: false });
 ajv.addSchema(protocol, 'protocol');
@@ -214,7 +215,7 @@ must be omitted (`$/ping`, `shutdown`).
 
 Two version numbers are involved:
 
-- **The protocol API version**, `SYNAPLUG_PROTOCOL_API` (`1.1.0`), is a semantic version whose
+- **The protocol API version**, `SYNAPLUG_PROTOCOL_API` (`1.2.0`), is a semantic version whose
   major is the protocol number, `SYNAPLUG_PROTOCOL` (`1`). A compatible addition (an optional
   field, or a new request method, which an older peer answers with `METHOD_NOT_FOUND`) bumps the
   minor. An extra value in a closed list, a new required field or a new notification is a
@@ -224,7 +225,7 @@ Two version numbers are involved:
   `SYNAPLUG_PROTOCOL`. No breaking change has been made yet. The meaning of the patch component is unspecified too. A manifest targets a range of this
   version through its `protocol` field.
 - **The package version** follows semver. Its major and minor are those of the protocol API
-  version it implements: `1.1.x` implements protocol 1.1. A patch release never changes the
+  version it implements: `1.2.x` implements protocol 1.2. A patch release never changes the
   shape of a message or of the manifest.
 
 The message and manifest shapes are frozen: the package tests compare them with committed

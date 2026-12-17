@@ -17,35 +17,47 @@ import {
 import { TEST_HOST } from './support/testHost.js';
 
 /**
- * Protocol 1.1 stays COMPATIBLE with v1.0: an older peer validates every
- * message against its own schemas, and a message outside those schemas is a
- * failure there. The oracle is the frozen copy of v1.0,
- * `protocol-v1.0.frozen.json`, NEVER modified: its JSON Schemas (draft
- * 2020-12, generated from the v1.0 zod schemas) are run by ajv, as an older
- * peer would run them.
+ * Protocol 1.2 stays COMPATIBLE with v1.0 and v1.1: an older peer validates
+ * every message against its own schemas, and a message outside those schemas is
+ * a failure there. The oracles are the frozen copies of v1.0 and v1.1,
+ * `protocol-v1.0.frozen.json` and `protocol-v1.1.frozen.json`, NEVER modified:
+ * their JSON Schemas (draft 2020-12, generated from the zod schemas of these
+ * versions) are run by ajv, as an older peer would run them.
  *
  * - messages from a 1.0 peer pass today's schemas;
- * - 1.1 messages (new fields included) pass the 1.0 schemas;
+ * - 1.1 and 1.2 messages (new fields included) pass the schemas of every earlier
+ *   version;
  * - general guard: no closed list (`enum`, `const`) changes, no required
  *   field appears, no method disappears.
  */
 
-const BASE = JSON.parse(
-  fs.readFileSync(path.join(import.meta.dirname, 'frozen', 'protocol-v1.0.frozen.json'), 'utf-8'),
-) as {
+interface Frozen {
   methods: Record<string, string[]>;
   requests: Record<string, { params: object; result: object }>;
   notifications: Record<string, object>;
   manifest: object;
-};
+}
+const frozen = (version: string) =>
+  JSON.parse(
+    fs.readFileSync(
+      path.join(import.meta.dirname, 'frozen', `protocol-v${version}.frozen.json`),
+      'utf-8',
+    ),
+  ) as Frozen;
+const BASE = frozen('1.0');
+const V1_1 = frozen('1.1');
+const EARLIER = [
+  ['1.0', BASE],
+  ['1.1', V1_1],
+] as const;
 
 const ajv = new Ajv2020({ strict: false, allErrors: true, validateFormats: false });
-const oldValidators = new Map<string, ReturnType<typeof ajv.compile>>();
-function oldAccepts(schema: object, key: string, value: unknown): { ok: boolean; errors: unknown } {
-  let validate = oldValidators.get(key);
+const oldValidators = new Map<object, ReturnType<typeof ajv.compile>>();
+function oldAccepts(schema: object, value: unknown): { ok: boolean; errors: unknown } {
+  let validate = oldValidators.get(schema);
   if (!validate) {
     validate = ajv.compile(schema);
-    oldValidators.set(key, validate);
+    oldValidators.set(schema, validate);
   }
   // A `Uint8Array` is opaque to the JSON Schema (`{}`: anything passes), as in the frozen copy.
   const ok = validate(value) as boolean;
@@ -53,9 +65,9 @@ function oldAccepts(schema: object, key: string, value: unknown): { ok: boolean;
 }
 
 const oldParams = (method: string, value: unknown) =>
-  oldAccepts(BASE.requests[method].params, `${method}:params`, value);
+  oldAccepts(BASE.requests[method].params, value);
 const oldResult = (method: string, value: unknown) =>
-  oldAccepts(BASE.requests[method].result, `${method}:result`, value);
+  oldAccepts(BASE.requests[method].result, value);
 
 const V1_CAPS = {
   contextWindow: 8_000,
@@ -207,6 +219,57 @@ const V1_1_MESSAGES: Array<{ method: string; side: 'params' | 'result'; value: u
   },
 ];
 
+/** 1.2 messages: a 1.0 and a 1.1 peer must accept them (the new fields are ignored). */
+const V1_2_MESSAGES: Array<{ method: string; side: 'params' | 'result'; value: unknown }> = [
+  {
+    method: 'initialize',
+    side: 'params',
+    value: {
+      protocol: 1,
+      protocolVersion: '1.2.0',
+      product: { id: 'other-host', api: '3.0.0', version: '1.0.0' },
+      locale: 'en',
+      families: ['ai.chat'],
+      settings: {},
+      connections: [],
+    },
+  },
+  {
+    method: 'initialize',
+    side: 'result',
+    value: {
+      families: [{ family: 'ai.chat', version: 1 }],
+      sdkVersion: '0.4.0',
+      sandbox: { permission: true },
+      extendedReasoningEffort: true,
+    },
+  },
+  {
+    method: 'ai.listModels',
+    side: 'result',
+    value: {
+      models: [
+        {
+          id: 'm',
+          displayName: 'M',
+          capabilities: { ...V1_CAPS, reasoning: true, reasoningEffort: true },
+          origin: 'declared',
+          sources: { contextWindow: 'default' },
+          reasoningEffortLevels: ['low', 'xhigh', 'High'],
+          evidence: {
+            native: {
+              reasoning: { value: true, source: 'declared' },
+              reasoningEffort: { value: true, source: 'detected' },
+              maxOutput: { value: 4_096, source: 'manual' },
+            },
+            adapter: { reasoningEffort: true, contextWindow: 32_000, temperature: false },
+          },
+        },
+      ],
+    },
+  },
+];
+
 /** The paths of a JSON Schema, with what the guard compares at each one. */
 function walk(
   node: unknown,
@@ -233,7 +296,7 @@ function shapesOf(schema: z.ZodType): unknown {
   );
 }
 
-/** The differences, from a 1.0 schema to today's, that would break an older peer. */
+/** The differences, from an earlier schema to today's, that would break an older peer. */
 function breakingChanges(base: unknown, current: unknown, label: string): string[] {
   const before = new Map<string, { enum?: unknown; const?: unknown; required?: string[] }>();
   const after = new Map<string, { enum?: unknown; const?: unknown; required?: string[] }>();
@@ -266,24 +329,31 @@ function breakingChanges(base: unknown, current: unknown, label: string): string
   return out;
 }
 
-describe('protocol 1.1: compatible with v1.0', () => {
-  it('no v1.0 method disappears', () => {
-    expect([...CORE_REQUESTS]).toEqual(expect.arrayContaining(BASE.methods.coreRequests));
-    expect([...CORE_NOTIFICATIONS]).toEqual(expect.arrayContaining(BASE.methods.coreNotifications));
-    expect([...PLUGIN_REQUESTS]).toEqual(expect.arrayContaining(BASE.methods.pluginRequests));
-    expect([...PLUGIN_NOTIFICATIONS]).toEqual(
-      expect.arrayContaining(BASE.methods.pluginNotifications),
-    );
+describe('protocol 1.2: compatible with v1.0 and v1.1', () => {
+  it.each(EARLIER)('no v%s method disappears', (_version, { methods }) => {
+    expect([...CORE_REQUESTS]).toEqual(expect.arrayContaining(methods.coreRequests));
+    expect([...CORE_NOTIFICATIONS]).toEqual(expect.arrayContaining(methods.coreNotifications));
+    expect([...PLUGIN_REQUESTS]).toEqual(expect.arrayContaining(methods.pluginRequests));
+    expect([...PLUGIN_NOTIFICATIONS]).toEqual(expect.arrayContaining(methods.pluginNotifications));
   });
 
-  it('no closed list changes and no required field appears, message by message', () => {
+  it('the only new method since v1.1 is ai.chatWithEffort', () => {
+    expect(CORE_REQUESTS.filter((method) => !V1_1.methods.coreRequests.includes(method))).toEqual([
+      'ai.chatWithEffort',
+    ]);
+    expect([...CORE_NOTIFICATIONS]).toEqual(V1_1.methods.coreNotifications);
+    expect([...PLUGIN_REQUESTS]).toEqual(V1_1.methods.pluginRequests);
+    expect([...PLUGIN_NOTIFICATIONS]).toEqual(V1_1.methods.pluginNotifications);
+  });
+
+  it.each(EARLIER)('no closed list of v%s changes and no required field appears', (_v, base) => {
     const breaks: string[] = [];
-    for (const [method, pair] of Object.entries(BASE.requests)) {
+    for (const [method, pair] of Object.entries(base.requests)) {
       const current = REQUEST_SCHEMAS[method as RequestMethod];
       breaks.push(...breakingChanges(pair.params, shapesOf(current.params), `${method}.params`));
       breaks.push(...breakingChanges(pair.result, shapesOf(current.result), `${method}.result`));
     }
-    for (const [method, schema] of Object.entries(BASE.notifications)) {
+    for (const [method, schema] of Object.entries(base.notifications)) {
       breaks.push(
         ...breakingChanges(
           schema,
@@ -294,7 +364,7 @@ describe('protocol 1.1: compatible with v1.0', () => {
     }
     // The manifest: an earlier manifest stays readable (no extra required field).
     breaks.push(
-      ...breakingChanges(BASE.manifest, shapesOf(manifestSchema), 'manifest').filter((line) =>
+      ...breakingChanges(base.manifest, shapesOf(manifestSchema), 'manifest').filter((line) =>
         line.includes(': required field'),
       ),
     );
@@ -326,6 +396,30 @@ describe('protocol 1.1: compatible with v1.0', () => {
       expect(old.ok).toBe(true);
     },
   );
+
+  it.each(
+    EARLIER.flatMap(([version, base]) =>
+      V1_2_MESSAGES.map((m) => [version, `${m.method}.${m.side}`, base, m] as const),
+    ),
+  )('a 1.2 message passes the schemas of a %s peer: %s', (_version, _name, base, message) => {
+    const schema = REQUEST_SCHEMAS[message.method as RequestMethod][message.side];
+    expect(schema.parse(message.value)).toEqual(message.value);
+    const old = oldAccepts(base.requests[message.method][message.side], message.value);
+    expect(old.errors ?? null).toBeNull();
+    expect(old.ok).toBe(true);
+  });
+
+  it('a level outside the three of ai.chat is refused there, by every version', () => {
+    const value = {
+      connectionId: 'c',
+      model: 'm',
+      request: { ...CHAT_REQUEST, reasoningEffort: 'xhigh' },
+    };
+    for (const [, base] of EARLIER)
+      expect(oldAccepts(base.requests['ai.chat'].params, value).ok).toBe(false);
+    expect(REQUEST_SCHEMAS['ai.chat'].params.safeParse(value).success).toBe(false);
+    expect(REQUEST_SCHEMAS['ai.chatWithEffort'].params.safeParse(value).success).toBe(true);
+  });
 
   it('the oracle does reject what a 1.0 peer would reject (a new key in `sources`)', () => {
     const broken = {
@@ -359,7 +453,7 @@ describe('protocol 1.1: compatible with v1.0', () => {
       permissions: { network: [], oauth: false, storage: false },
       files: [{ path: 'dist/main.js', sha256: 'a'.repeat(64), size: 10 }],
     };
-    expect(oldAccepts(BASE.manifest, 'manifest', manifest).ok).toBe(false);
+    expect(oldAccepts(BASE.manifest, manifest).ok).toBe(false);
     expect(readManifest(manifest, TEST_HOST)).toMatchObject({ ok: true });
   });
 
@@ -377,7 +471,7 @@ describe('protocol 1.1: compatible with v1.0', () => {
       permissions: { network: ['https://api.example.com'], oauth: false, storage: true },
       files: [{ path: 'dist/main.js', sha256: 'a'.repeat(64), size: 10 }],
     };
-    expect(oldAccepts(BASE.manifest, 'manifest', manifest).ok).toBe(true);
+    expect(oldAccepts(BASE.manifest, manifest).ok).toBe(true);
     expect(readManifest(manifest, TEST_HOST)).toMatchObject({
       ok: true,
       families: [{ family: 'ai.chat', version: 1 }],

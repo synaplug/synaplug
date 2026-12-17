@@ -3,8 +3,9 @@
 # @synaplug/protocol
 
 Synaplug connector protocol: JSON-RPC envelope and message schemas, the
-reference peer, the `synaplug/1` manifest, permissions and pricing. A pure
-module: it depends on `zod` only and touches no environment API.
+reference peer, the reading of model evidence, the `synaplug/1` manifest,
+permissions and pricing. A pure module: it depends on `zod` only and touches
+no environment API.
 Update feeds live in the separate `@synaplug/protocol/feed` entry point.
 
 ## Classes
@@ -28,6 +29,7 @@ Update feeds live in the separate `@synaplug/protocol/feed` entry point.
 - [ChatParams](type-aliases/ChatParams.md)
 - [ChatRequest](type-aliases/ChatRequest.md)
 - [ChatResult](type-aliases/ChatResult.md)
+- [ChatWithEffortParams](type-aliases/ChatWithEffortParams.md)
 - [CompatibilityVerdict](type-aliases/CompatibilityVerdict.md)
 - [ConnectionDraft](type-aliases/ConnectionDraft.md)
 - [ConnectionState](type-aliases/ConnectionState.md)
@@ -39,6 +41,7 @@ Update feeds live in the separate `@synaplug/protocol/feed` entry point.
 - [DeclaredPathRefusal](type-aliases/DeclaredPathRefusal.md)
 - [DeltaParams](type-aliases/DeltaParams.md)
 - [EditImageParams](type-aliases/EditImageParams.md)
+- [EvidenceFeature](type-aliases/EvidenceFeature.md)
 - [FileAccess](type-aliases/FileAccess.md)
 - [FilePermission](type-aliases/FilePermission.md)
 - [GenerateImageParams](type-aliases/GenerateImageParams.md)
@@ -73,6 +76,7 @@ Update feeds live in the separate `@synaplug/protocol/feed` entry point.
 - [MockupTestConnectionResult](type-aliases/MockupTestConnectionResult.md)
 - [ModelCapabilities](type-aliases/ModelCapabilities.md)
 - [ModelEntry](type-aliases/ModelEntry.md)
+- [ModelEvidence](type-aliases/ModelEvidence.md)
 - [ModelPricing](type-aliases/ModelPricing.md)
 - [NotificationHandler](type-aliases/NotificationHandler.md)
 - [NotificationMethod](type-aliases/NotificationMethod.md)
@@ -110,6 +114,7 @@ Update feeds live in the separate `@synaplug/protocol/feed` entry point.
 - [chatParamsSchema](variables/chatParamsSchema.md)
 - [chatRequestSchema](variables/chatRequestSchema.md)
 - [chatResultSchema](variables/chatResultSchema.md)
+- [chatWithEffortParamsSchema](variables/chatWithEffortParamsSchema.md)
 - [CONNECTION\_STATES](variables/CONNECTION_STATES.md)
 - [connectionDraftSchema](variables/connectionDraftSchema.md)
 - [connectionFieldSchema](variables/connectionFieldSchema.md)
@@ -122,6 +127,7 @@ Update feeds live in the separate `@synaplug/protocol/feed` entry point.
 - [COST\_PER\_CALL](variables/COST_PER_CALL.md)
 - [deltaParamsSchema](variables/deltaParamsSchema.md)
 - [editImageParamsSchema](variables/editImageParamsSchema.md)
+- [effortIdentifierSchema](variables/effortIdentifierSchema.md)
 - [extraCapabilitySourcesSchema](variables/extraCapabilitySourcesSchema.md)
 - [FILE\_ACCESS](variables/FILE_ACCESS.md)
 - [filePermissionSchema](variables/filePermissionSchema.md)
@@ -174,6 +180,7 @@ Update feeds live in the separate `@synaplug/protocol/feed` entry point.
 - [mockupTestConnectionResultSchema](variables/mockupTestConnectionResultSchema.md)
 - [modelCapabilitiesSchema](variables/modelCapabilitiesSchema.md)
 - [modelEntrySchema](variables/modelEntrySchema.md)
+- [modelEvidenceSchema](variables/modelEvidenceSchema.md)
 - [modelPricingSchema](variables/modelPricingSchema.md)
 - [NOTIFICATION\_SCHEMAS](variables/NOTIFICATION_SCHEMAS.md)
 - [oauthAuthorizeParamsSchema](variables/oauthAuthorizeParamsSchema.md)
@@ -223,8 +230,13 @@ Update feeds live in the separate `@synaplug/protocol/feed` entry point.
 - [consentCovers](functions/consentCovers.md)
 - [consentScopeOf](functions/consentScopeOf.md)
 - [declaredPathRefusal](functions/declaredPathRefusal.md)
+- [effortLevelsOf](functions/effortLevelsOf.md)
+- [entryWithinEvidence](functions/entryWithinEvidence.md)
 - [envNameRefusal](functions/envNameRefusal.md)
 - [estimateChatCost](functions/estimateChatCost.md)
+- [evidenceLimit](functions/evidenceLimit.md)
+- [evidenceSupport](functions/evidenceSupport.md)
+- [evidenceWithFindings](functions/evidenceWithFindings.md)
 - [hasPathMetacharacter](functions/hasPathMetacharacter.md)
 - [isEmptyScope](functions/isEmptyScope.md)
 - [isNewerVersion](functions/isNewerVersion.md)

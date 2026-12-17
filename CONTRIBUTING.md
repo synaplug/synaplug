@@ -71,11 +71,12 @@ lines of your commits, as the DCO workflow does on a pull request.
 
 ## The protocol freeze
 
-The protocol is frozen. Two committed copies under `packages/protocol/test/frozen/` hold the
-shape of every message and of the manifest:
+The protocol is frozen. Committed copies under `packages/protocol/test/frozen/` hold the shape of
+every message and of the manifest:
 
-- `protocol-v1.0.frozen.json` is the 1.0 baseline. It is never modified. The compatibility test
-  runs its JSON Schemas, as an older peer would, against the messages of the current version.
+- `protocol-v1.0.frozen.json` and `protocol-v1.1.frozen.json` are the earlier versions. They are never
+  modified. The compatibility test runs their JSON Schemas, as an older peer would, against the
+  messages of the current version.
 - `protocol-v1.frozen.json` is the current version of protocol 1. The freeze test fails on any
   difference between it and the current schemas.
 
@@ -85,7 +86,7 @@ These rules follow:
   change alters the protocol. Either the change is a mistake, or it is a protocol change.
 - **A protocol change follows the [proposal process](GOVERNANCE.md#changing-the-protocol).**
   Open a proposal first. Only once it is accepted does a pull request implement it: the schemas,
-  the version bump, the regenerated copy of the current version (the freeze test rewrites it
+  the version bump, a copy of the previous minor version kept beside it, the regenerated copy of the current version (the freeze test rewrites it
   when run with `SYNAPLUG_FREEZE=write`), the regenerated JSON Schema files, and the changelog.
   The reviewers check that the diff of the frozen copy matches the accepted proposal exactly.
 - A change that does not alter the shape of any message or of the manifest (a bug fix in a

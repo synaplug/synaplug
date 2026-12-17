@@ -38,7 +38,7 @@ the families and are specified with them. The types `CoreRequestMethod` and
 The schemas of every method are in two tables: `REQUEST_SCHEMAS` (params and
 result of each request) and `NOTIFICATION_SCHEMAS` (params of each
 notification). The generated JSON Schema file
-[`protocol-v1.1.schema.json`](../../packages/protocol/schemas/protocol-v1.1.schema.json)
+[`protocol-v1.2.schema.json`](../../packages/protocol/schemas/protocol-v1.2.schema.json)
 holds the same shapes under `$defs`, as `<method>.params` and
 `<method>.result`.
 
@@ -187,14 +187,15 @@ has no counterpart for `version`.
 
 ### Result
 
-| Field                | Type    | Required | Constraints and meaning                                                     |
-| -------------------- | ------- | -------- | --------------------------------------------------------------------------- |
-| `families`           | array   | yes      | At most 16 items.                                                           |
-| `families[].family`  | string  | yes      | At most 64 characters.                                                      |
-| `families[].version` | integer | yes      | Strictly positive.                                                          |
-| `sdkVersion`         | string  | yes      | At most 64 characters.                                                      |
-| `sandbox`            | object  | yes      | What the process observes about its own sandbox, "checked on every launch". |
-| `sandbox.permission` | boolean | yes      | Whether the Node.js permission model is active in the connector process.    |
+| Field                     | Type    | Required | Constraints and meaning                                                                                                                        |
+| ------------------------- | ------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `families`                | array   | yes      | At most 16 items.                                                                                                                              |
+| `families[].family`       | string  | yes      | At most 64 characters.                                                                                                                         |
+| `families[].version`      | integer | yes      | Strictly positive.                                                                                                                             |
+| `sdkVersion`              | string  | yes      | At most 64 characters.                                                                                                                         |
+| `sandbox`                 | object  | yes      | What the process observes about its own sandbox, "checked on every launch".                                                                    |
+| `sandbox.permission`      | boolean | yes      | Whether the Node.js permission model is active in the connector process.                                                                       |
+| `extendedReasoningEffort` | boolean | no       | `true`: the connector implements [`ai.chatWithEffort`](ai-chat.md#aichatwitheffort). Absent or `false`: the host never sends it. Added in 1.2. |
 
 > **Unspecified.** The format of `sdkVersion` is free, and what a host does
 > when `sandbox.permission` is `false` is not defined.
@@ -219,7 +220,7 @@ reference peer, `protocol` other than `1`, a malformed `protocolVersion` or a
   "method": "initialize",
   "params": {
     "protocol": 1,
-    "protocolVersion": "1.1.0",
+    "protocolVersion": "1.2.0",
     "product": { "id": "test-host", "api": "1.0.0", "version": "2.4.0" },
     "locale": "en-US",
     "families": ["ai.chat"],
@@ -242,8 +243,9 @@ reference peer, `protocol` other than `1`, a malformed `protocolVersion` or a
   "id": 1,
   "result": {
     "families": [{ "family": "ai.chat", "version": 1 }],
-    "sdkVersion": "1.1.0",
-    "sandbox": { "permission": true }
+    "sdkVersion": "0.4.0",
+    "sandbox": { "permission": true },
+    "extendedReasoningEffort": true
   }
 }
 ```
@@ -264,7 +266,7 @@ What the code allows, from launch to handshake:
 
 1. **Before launch, from the manifest.** `judgeCompatibility` compares the
    manifest's `protocol` range with the protocol API version the host serves
-   (`ManifestProduct.protocol`, `SYNAPLUG_PROTOCOL_API` = `1.1.0` when
+   (`ManifestProduct.protocol`, `SYNAPLUG_PROTOCOL_API` = `1.2.0` when
    absent); a host listed in the manifest's `products` narrows the verdict
    with its `api`. A manifest with neither is refused (`product_not_listed`).
    See [Connector manifest](./manifest.md#compatibility-protocol-and-products) and
@@ -282,16 +284,18 @@ What the code allows, from launch to handshake:
    have.
 4. **Compatible additions.** A minor version only adds optional fields and
    new requests (rule stated in `protocol.ts` and checked by
-   `test/protocolCompat.test.ts` against the frozen copy of 1.0). An older
+   `test/protocolCompat.test.ts` against the frozen copies of 1.0 and 1.1). An older
    peer drops the unknown fields and answers a new request with
    `METHOD_NOT_FOUND`.
 
-The 1.1 additions on this page are `initialize.params.protocolVersion` only.
+The additions on this page are `protocolVersion` in the `initialize` params (1.1) and
+`extendedReasoningEffort` in its result (1.2).
 
 > **Unspecified.** No algorithm is written for the handshake: what a
 > connector does when `protocolVersion` is absent or lower than the version it
 > targets, whether a host may send 1.1 requests to a connector whose manifest
-> has no `protocol` range, and how either side reacts to a mismatch beyond the
+> has no `protocol` range (`ai.chatWithEffort` has its own rule: the connector
+> must advertise it), and how either side reacts to a mismatch beyond the
 > schema checks above.
 
 ### Families
@@ -394,6 +398,10 @@ error (`notification not accepted: connections.changed`).
   }
 }
 ```
+
+Since 1.2, this notification makes every model list obtained before it stale for the
+effort levels, whichever connections it carries: see
+[`ai.chatWithEffort`](ai-chat.md#when-the-host-may-send-it).
 
 > **Unspecified.** Whether `connections` is the complete current list (as in
 > `initialize`) or only the changed connections, and which events trigger the

@@ -4,11 +4,12 @@ A host learns what a connection offers through three requests of the `ai.chat` f
 `ai.listModels` lists the models and their capabilities, `ai.testConnection` checks a connection
 (saved or not yet saved), and `ai.probeModel` observes what one model really supports. This page
 defines those requests, the model entry and its capabilities, where each capability value comes
-from (`sources` and `extraSources`), the price a connector declares for a model, the connection
-states, and the findings of a probe. The conversation itself is defined in
+from (`sources` and `extraSources`), what the connector really knows about a model (`evidence`), the
+effort levels it forwards, the price it declares for a model, the connection states, and the findings of a probe. The conversation itself is defined in
 [The `ai.chat` family](ai-chat.md).
 
 Source: [`protocol.ts`](../../packages/protocol/src/protocol.ts),
+[`modelEvidence.ts`](../../packages/protocol/src/modelEvidence.ts),
 [`pricing.ts`](../../packages/protocol/src/pricing.ts),
 [`imageGeneration.ts`](../../packages/protocol/src/imageGeneration.ts)
 
@@ -33,10 +34,10 @@ and "connector".
 - String bounds count characters (Unicode code points; see [Units](limits.md#units)). "integer" means a JSON number with no fractional part,
   within the safe integer range (±9,007,199,254,740,991).
 - The JSON Schemas are in
-  [`protocol-v1.1.schema.json`](../../packages/protocol/schemas/protocol-v1.1.schema.json), under
+  [`protocol-v1.2.schema.json`](../../packages/protocol/schemas/protocol-v1.2.schema.json), under
   `$defs`: `ai.listModels.params`, `ai.listModels.result`, and the same for `ai.testConnection`
   and `ai.probeModel`. The `zod` schemas remain the reference.
-- Fields marked "1.1" were added by protocol 1.1. A 1.0 peer drops them.
+- Fields marked "1.1" or "1.2" were added by that version of the protocol. An older peer drops them.
 
 ## Capabilities
 
@@ -193,7 +194,8 @@ connector fault). That is why the capabilities tracked after v1 travel in `extra
 keys are free, so that later additions get past an older peer. A receiver ignores an unknown key
 of `extraSources`.
 
-`promptCache`, `streaming` and `reasoningEffort` have no tracked origin.
+`promptCache`, `streaming` and `reasoningEffort` have no tracked origin. The
+[evidence](#model-evidence) of a model gives one.
 
 > **Known limitation.** The bound of 32 keys in `extraSources` is a `zod` refinement: the generated
 > JSON Schema does not express it.
@@ -253,6 +255,117 @@ with probe findings and manual corrections applied.
 | `sources`      | per-field origins (v1 keys)          | yes      | The origin of the v1 fields; may be `{}`.        |
 | `extraSources` | per-field origins (free keys)        | no       | 1.1. The origin of the fields tracked since 1.1. |
 
+## Model evidence
+
+Protocol 1.2. `modelEvidenceSchema`, type `ModelEvidence`. The capabilities of an entry need a value
+for every field, even when nobody knows it. The optional `evidence` of an entry gives only what the
+connector knows, in two layers. See [proposal 0002](../proposals/0002-model-evidence.md).
+
+| Member    | Content                                                                                                                               |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `native`  | Facts about this exact model on this endpoint. Each one is `{ value, source }`, with `source` among `declared`, `detected`, `manual`. |
+| `adapter` | What the connector can carry on this connection: a ceiling for a limit, or whether it forwards a feature.                             |
+
+Both members are required when `evidence` is present. Both have the same optional members:
+
+| Member                                                            | Type                                    | Description                               |
+| ----------------------------------------------------------------- | --------------------------------------- | ----------------------------------------- |
+| `contextWindow`, `maxOutput`                                      | integer from 1 to 9,007,199,254,740,991 | A limit, in tokens.                       |
+| `reasoning`                                                       | boolean                                 | The model reasons.                        |
+| `reasoningEffort`                                                 | boolean                                 | The reasoning effort can be adjusted.     |
+| `temperature`                                                     | boolean                                 | The sampling temperature can be adjusted. |
+| `vision`, `tools`, `forcedToolChoice`, `promptCache`, `streaming` | boolean                                 | As in the [capabilities](#capabilities).  |
+
+A missing member means unknown, and `false` is an explicit refusal. An estimate is not a fact: the
+source `default` is refused, and a connector that does not know leaves the member out.
+
+Absent evidence and empty evidence differ. Without `evidence`, the host reads the capabilities as in
+1.1. With `{ "native": {}, "adapter": {} }`, nothing is known, and the host MUST NOT fill a missing
+fact from the capabilities. `text`, `imageGeneration`, `pricing` and `costPerCall` have no
+counterpart in the evidence: they always keep their 1.1 reading.
+
+```json
+{
+  "id": "acme-chat-large",
+  "displayName": "Acme Chat Large",
+  "origin": "declared",
+  "capabilities": {
+    "contextWindow": 8192,
+    "maxOutput": 1024,
+    "vision": false,
+    "tools": "unknown",
+    "forcedToolChoice": "unknown",
+    "reasoning": true,
+    "promptCache": false,
+    "streaming": true
+  },
+  "sources": { "contextWindow": "default", "maxOutput": "default", "vision": "declared" },
+  "reasoningEffortLevels": ["low", "high", "xhigh"],
+  "evidence": {
+    "native": {
+      "vision": { "value": true, "source": "declared" },
+      "reasoning": { "value": true, "source": "declared" },
+      "reasoningEffort": { "value": true, "source": "declared" }
+    },
+    "adapter": { "vision": false, "reasoning": true, "reasoningEffort": true, "streaming": true }
+  }
+}
+```
+
+The model accepts images, but this connector cannot carry them. Its limits are unknown: the numbers
+of `capabilities` are estimates for an older host.
+
+### Reading the evidence
+
+`evidenceSupport(evidence, feature)` says whether a feature (`EvidenceFeature`) can be used:
+
+| `native`  | `adapter` | Result    |
+| --------- | --------- | --------- |
+| `false`   | any       | `no`      |
+| any       | `false`   | `no`      |
+| `true`    | `true`    | `yes`     |
+| otherwise |           | `unknown` |
+
+`evidenceLimit(evidence, limit)` answers two questions about a limit. `ceiling` is the value to
+apply: the smallest known value of the two layers. `model` is the limit of the model: the native value
+only, absent when unknown. A host MUST NOT present a ceiling of the connector as a limit of the
+model.
+
+A host may restrict further by its own policy. It records when it received the evidence.
+
+### Findings of the host
+
+Evidence is what the connector knows. A host may hold its own findings about the same model and
+connection: a probe, a test or a manual correction. A finding takes the place of the native fact, or
+fills in a missing one. A success observed through this connector also affirms an adapter member
+that is missing. A finding never overrides an adapter member that is `false`.
+
+`evidenceWithFindings(evidence, findings, source)` applies this rule and leaves the evidence received
+as it is. In the result of `ai.probeModel`, only [`observed`](#probe-findings) gives findings: its
+`capabilities` are in the 1.1 form.
+
+Findings do not change the rule on effort levels. Both peers read the evidence as the connector gave
+it.
+
+### What an older host is told
+
+A host that predates 1.2 reads only the capabilities. They MUST deny what the evidence denies, so
+that it is never told more than a newer one:
+
+- a denied feature is `false` or `no`;
+- a denied `reasoningEffort` is given as `false`, because its absence means yes for a model that
+  reasons;
+- a limit is never above the ceiling of the evidence.
+
+The schemas do not check these rules. `entryWithinEvidence(entry)` applies them, and the
+`@synaplug/sdk` runtime does so for every entry. It never allows a feature or raises a limit.
+
+A connector still gives a usable value for each required capability, with the source `default` for
+an estimate. It leaves out a model for which it has none.
+
+In the `capabilities` of `ai.chat`, a host that does not know a limit sends the 1.1 value with the
+source `default`, or leaves `capabilities` out.
+
 ## `ai.listModels`
 
 A request from the host to the connector: list the models a connection offers.
@@ -273,14 +386,16 @@ A request from the host to the connector: list the models a connection offers.
 
 `modelEntrySchema`, type `ModelEntry`.
 
-| Field          | Type                                 | Required | Constraints                               | Description                                                                                      |
-| -------------- | ------------------------------------ | -------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `id`           | string                               | yes      | 1 to 256 chars                            | The model identifier at the provider, without a prefix: the host adds the prefix.                |
-| `displayName`  | string                               | yes      | 1 to 256 chars                            | The name shown to the user.                                                                      |
-| `capabilities` | [`ModelCapabilities`](#capabilities) | yes      |                                           | What the model supports.                                                                         |
-| `origin`       | string                               | yes      | `declared`, `detected` or `manual`        | The origin of the entry.                                                                         |
-| `sources`      | per-field origins (v1 keys)          | no       | see [Origin per field](#origin-per-field) | The origin field by field, when the connector knows it (defaults included).                      |
-| `extraSources` | per-field origins (free keys)        | no       | see [Origin per field](#origin-per-field) | 1.1. The origin of the fields tracked since 1.1. `capabilitySourcesOf` merges it with `sources`. |
+| Field                   | Type                                 | Required | Constraints                               | Description                                                                                      |
+| ----------------------- | ------------------------------------ | -------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `id`                    | string                               | yes      | 1 to 256 chars                            | The model identifier at the provider, without a prefix: the host adds the prefix.                |
+| `displayName`           | string                               | yes      | 1 to 256 chars                            | The name shown to the user.                                                                      |
+| `capabilities`          | [`ModelCapabilities`](#capabilities) | yes      |                                           | What the model supports.                                                                         |
+| `origin`                | string                               | yes      | `declared`, `detected` or `manual`        | The origin of the entry.                                                                         |
+| `sources`               | per-field origins (v1 keys)          | no       | see [Origin per field](#origin-per-field) | The origin field by field, when the connector knows it (defaults included).                      |
+| `extraSources`          | per-field origins (free keys)        | no       | see [Origin per field](#origin-per-field) | 1.1. The origin of the fields tracked since 1.1. `capabilitySourcesOf` merges it with `sources`. |
+| `reasoningEffortLevels` | array of effort identifiers          | no       | at most 32 items, distinct                | 1.2. The levels the connector forwards for this model ([Effort levels](#effort-levels)).         |
+| `evidence`              | [`ModelEvidence`](#model-evidence)   | no       |                                           | 1.2. What the connector knows about the model, fact by fact.                                     |
 
 > **Unspecified.** The form of the prefix the host adds to `id`, and the rule that builds it, are
 > host matters not defined by the protocol. The code does not require model ids to be unique within
@@ -288,6 +403,31 @@ A request from the host to the connector: list the models a connection offers.
 
 When `ai.listModels` fails, the connector answers with a `PROVIDER_ERROR`; see
 [Connection state of a failure](#connection-state-of-a-failure).
+
+One malformed entry makes the whole result invalid, as for any result that fails its schema. The
+`@synaplug/sdk` runtime then answers `INTERNAL_ERROR` with a message that names the model.
+
+### Effort levels
+
+Protocol 1.2. `reasoningEffortLevels` lists the levels that the host may ask for with
+[`ai.chatWithEffort`](ai-chat.md#aichatwitheffort). Each one is an effort identifier
+(`effortIdentifierSchema`), unchanged from the provider. A connector leaves out a level that the
+pattern of `effortIdentifierSchema` cannot express.
+
+| `reasoningEffortLevels` | Meaning                                                                     |
+| ----------------------- | --------------------------------------------------------------------------- |
+| absent                  | Unknown. The host sends no explicit level.                                  |
+| empty                   | No explicit level.                                                          |
+| not empty               | The levels the connector forwards, for this model and this connection only. |
+
+The list says what the connector forwards. It does not say that a host verified it. It may contain
+`low`, `medium` and `high`. The capability `reasoningEffort` still describes the field of `ai.chat`.
+
+`effortLevelsOf(entry)` gives the levels a host may send: those of the list, or none when the
+[evidence](#model-evidence) of the model denies adjustable effort.
+
+> **Known limitation.** That the levels are distinct is a `zod` refinement: the generated JSON
+> Schema does not express it.
 
 ### Example
 

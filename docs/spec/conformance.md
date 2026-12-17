@@ -47,17 +47,17 @@ present, and that the message and manifest schemas equal the frozen copy.
 
 | File                                                                                     | Root                                  | Content                                                                       |
 | ---------------------------------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------- |
-| [`protocol-v1.1.schema.json`](../../packages/protocol/schemas/protocol-v1.1.schema.json) | No root schema: a `$defs` collection. | Every message of protocol 1 (API 1.1.0).                                      |
+| [`protocol-v1.2.schema.json`](../../packages/protocol/schemas/protocol-v1.2.schema.json) | No root schema: a `$defs` collection. | Every message of protocol 1 (API 1.2.0).                                      |
 | [`manifest-v1.schema.json`](../../packages/protocol/schemas/manifest-v1.schema.json)     | The manifest (`synaplug/1`).          | One schema. Every object with fixed fields has `additionalProperties: false`. |
 | [`catalog-v1.schema.json`](../../packages/protocol/schemas/catalog-v1.schema.json)       | A `catalog.json` feed (format `1`).   | One schema. Every object with fixed fields has `additionalProperties: false`. |
 
-No message schema of `protocol-v1.1.schema.json` has `additionalProperties: false`: message
+No message schema of `protocol-v1.2.schema.json` has `additionalProperties: false`: message
 objects accept unknown fields, which is what lets an older peer ignore a new optional field.
 
 The file names follow the versions: `protocol-v<major>.<minor>` from `SYNAPLUG_PROTOCOL_API`,
 `manifest-v<n>` from `MANIFEST_FORMAT`, `catalog-v<n>` from `CATALOG_FORMAT`.
 
-### `$defs` of `protocol-v1.1.schema.json`
+### `$defs` of `protocol-v1.2.schema.json`
 
 | Key                                  | Content                                                                                                                                           |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -71,7 +71,7 @@ The file names follow the versions: `protocol-v<major>.<minor>` from `SYNAPLUG_P
 | `jsonrpc.failure`                    | `rpcFailureSchema`: `jsonrpc`, `id` (or `null`), `error` with `code`, `message` and optional `data`.                                              |
 | `jsonrpc.errorCode`                  | `oneOf` of the codes of `RPC_ERRORS`, each with its name as `title`. Any integer is valid on the wire; this definition only names the known ones. |
 | `providerErrorData`                  | `providerErrorDataSchema`: the `data` of a `PROVIDER_ERROR` (`-32001`).                                                                           |
-| `<method>.params`, `<method>.result` | For each of the 21 requests (`CORE_REQUESTS` and `PLUGIN_REQUESTS`): the `params` and `result` schemas of `REQUEST_SCHEMAS`.                      |
+| `<method>.params`, `<method>.result` | For each of the 22 requests (`CORE_REQUESTS` and `PLUGIN_REQUESTS`): the `params` and `result` schemas of `REQUEST_SCHEMAS`.                      |
 | `<method>.params`                    | For each of the 6 notifications (`CORE_NOTIFICATIONS` and `PLUGIN_NOTIFICATIONS`): the `params` schema of `NOTIFICATION_SCHEMAS`.                 |
 
 ### Referencing a sub-schema
@@ -82,10 +82,10 @@ dots included; a `/` in a method name is written `~1` (RFC 6901), and a `~` woul
 
 | Definition                   | Reference                                                  |
 | ---------------------------- | ---------------------------------------------------------- |
-| `ai.chat` parameters         | `protocol-v1.1.schema.json#/$defs/ai.chat.params`          |
-| `$/ping` result              | `protocol-v1.1.schema.json#/$defs/$~1ping.result`          |
-| `$/cancelRequest` parameters | `protocol-v1.1.schema.json#/$defs/$~1cancelRequest.params` |
-| JSON-RPC request envelope    | `protocol-v1.1.schema.json#/$defs/jsonrpc.request`         |
+| `ai.chat` parameters         | `protocol-v1.2.schema.json#/$defs/ai.chat.params`          |
+| `$/ping` result              | `protocol-v1.2.schema.json#/$defs/$~1ping.result`          |
+| `$/cancelRequest` parameters | `protocol-v1.2.schema.json#/$defs/$~1cancelRequest.params` |
+| JSON-RPC request envelope    | `protocol-v1.2.schema.json#/$defs/jsonrpc.request`         |
 
 In a URI fragment, `$` may also be percent-encoded as `%24`. The definitions contain no `$ref`,
 `$id` or nested `$defs` (the generator refuses them), so each one can be compiled on its own.
@@ -94,7 +94,7 @@ With ajv, as `schemas.test.ts` does:
 
 ```js
 import { Ajv2020 } from 'ajv/dist/2020.js';
-import protocol from '@synaplug/protocol/schemas/protocol-v1.1.schema.json' with { type: 'json' };
+import protocol from '@synaplug/protocol/schemas/protocol-v1.2.schema.json' with { type: 'json' };
 
 const ajv = new Ajv2020({ strict: true, validateFormats: false });
 ajv.addSchema(protocol, 'protocol');
@@ -172,24 +172,25 @@ Two properties of the zod schemas matter for conformance:
 
 ## The frozen copies
 
-| File                                                                                         | Content                                                                  |
-| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| [`protocol-v1.0.frozen.json`](../../packages/protocol/test/frozen/protocol-v1.0.frozen.json) | Protocol API 1.0: the oracle of the compatibility test, never rewritten. |
-| [`protocol-v1.frozen.json`](../../packages/protocol/test/frozen/protocol-v1.frozen.json)     | The current protocol, API 1.1: the reference of the freeze test.         |
+| File                                                                                         | Content                                                                 |
+| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| [`protocol-v1.0.frozen.json`](../../packages/protocol/test/frozen/protocol-v1.0.frozen.json) | Protocol API 1.0: an oracle of the compatibility test, never rewritten. |
+| [`protocol-v1.1.frozen.json`](../../packages/protocol/test/frozen/protocol-v1.1.frozen.json) | Protocol API 1.1: an oracle of the compatibility test, never rewritten. |
+| [`protocol-v1.frozen.json`](../../packages/protocol/test/frozen/protocol-v1.frozen.json)     | The current protocol, API 1.2: the reference of the freeze test.        |
 
-Both have the same structure: `protocol` (the protocol number), `methods` (the four lists,
+All have the same structure: `protocol` (the protocol number), `methods` (the four lists,
 `coreRequests`, `coreNotifications`, `pluginRequests`, `pluginNotifications`), `requests` (for each
 method, `params` and `result` as JSON Schemas with their `$schema`), `notifications` (for each
 notification, its `params` schema) and `manifest`. Each JSON Schema of the current copy, without
-its `$schema` key, is the matching definition of `protocol-v1.1.schema.json`.
+its `$schema` key, is the matching definition of `protocol-v1.2.schema.json`.
 
-An implementation that targets both versions can validate what it sends against the 1.0 copy:
-`protocolCompat.test.ts` does this with ajv for sample 1.1 messages. See
+An implementation that targets several versions can validate what it sends against the older copies:
+`protocolCompat.test.ts` does this with ajv for sample 1.1 and 1.2 messages. See
 [versioning.md](versioning.md#what-the-test-checks).
 
 > **Known limitation.** The frozen copies live under `test/` and are not part of the published
-> npm package, whose `files` are `dist`, `schemas`, `README.md` and `LICENSE`. The 1.0 schemas
-> are available from the repository only.
+> npm package, whose `files` are `dist`, `schemas`, `README.md` and `LICENSE`. The 1.0 and
+> 1.1 schemas are available from the repository only.
 
 ## Behavior around the schemas
 
@@ -280,6 +281,13 @@ Messages ([lifecycle.md](lifecycle.md), [json-rpc.md](json-rpc.md), [ai-chat.md]
       (`wireCapabilitySources`); no other key is put in `sources`.
 - [ ] It implements `ai.generateImage` and `ai.editImage` only if it declares `image-generation`
       and `image-edit`, and the `design.mockup` 1.1 methods only with their flags.
+- [ ] It answers `initialize` with `extendedReasoningEffort: true` only if it implements
+      `ai.chatWithEffort`. It refuses a level that its current list does not give for the model and
+      the connection with `INVALID_PARAMS`, before any inference, and forwards the others exactly.
+- [ ] When the provider reports another level than the one requested, it fails with
+      `kind: "INVALID_REQUEST"` and `providerCode: "reasoning_effort_mismatch"`.
+- [ ] The `evidence` of a model holds only what it knows, never an estimate, and its `capabilities`
+      deny what the evidence denies (`entryWithinEvidence`).
 - [ ] It reads secrets with `host.secrets.get`, never from the environment, and does not log them.
 - [ ] `$/ping` and `shutdown` are answered (`{ "ok": true }` and `null`).
 
@@ -310,7 +318,7 @@ Messages ([lifecycle.md](lifecycle.md), [json-rpc.md](json-rpc.md),
 [host-services.md](host-services.md), [ai-chat.md](ai-chat.md), [images.md](images.md),
 [design-mockup.md](design-mockup.md)):
 
-- [ ] It sends `initialize` with `protocol: 1` and `protocolVersion: "1.1.0"`.
+- [ ] It sends `initialize` with `protocol: 1` and `protocolVersion: "1.2.0"`.
 - [ ] Every message sent passes its schema; every message received is validated, and an invalid
       one is treated as a connector fault.
 - [ ] It sends only `CORE_REQUESTS` and `CORE_NOTIFICATIONS`, and answers any other request with
@@ -324,6 +332,12 @@ Messages ([lifecycle.md](lifecycle.md), [json-rpc.md](json-rpc.md),
 - [ ] It calls `ai.generateImage` and `ai.editImage` only when the matching features are declared,
       and `mockup.extension` only with a declared name. For the other `design.mockup` methods the
       package states no such rule (see [design-mockup.md](design-mockup.md#overview)).
+- [ ] It sends `ai.chatWithEffort` only to a connector that advertised it, for a level of the latest
+      list of the current session (`effortLevelsOf`), and lists again after `connections.changed`. It
+      surfaces a refusal, with no retry by `ai.chat` or with another level.
+- [ ] When a model has `evidence`, it never fills a missing fact from the `capabilities`, and never
+      shows a ceiling of the connector as a limit of the model
+      ([models.md](models.md#reading-the-evidence)).
 - [ ] It validates returned images (size, real format from the header, pixel count, decoding,
       re-encoding) and HTML before any use, treats `mockup.openTurn` texts as hints, and validates
       `mockup.extension` results against its own schema.

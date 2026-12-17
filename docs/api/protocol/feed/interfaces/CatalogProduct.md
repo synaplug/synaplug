@@ -35,4 +35,4 @@ Short name of the host product, matched against the keys of a version's `product
 
 > `optional` **protocol?**: `string`
 
-The protocol API version served; defaults to `SYNAPLUG_PROTOCOL_API` (`1.1.0`).
+The protocol API version served; defaults to `SYNAPLUG_PROTOCOL_API` (`1.2.0`).

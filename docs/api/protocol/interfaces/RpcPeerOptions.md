@@ -25,7 +25,7 @@ notification outside `notifications` is a protocol error.
 
 #### requests
 
-> **requests**: readonly (`"mockup.generate"` \| `"mockup.edit"` \| `"mockup.applyDesignSystem"` \| `"mockup.newRemoteProject"` \| `"mockup.recover"` \| `"mockup.openTurn"` \| `"mockup.importImage"` \| `"mockup.testConnection"` \| `"mockup.extension"` \| `"initialize"` \| `"$/ping"` \| `"shutdown"` \| `"ai.listModels"` \| `"ai.testConnection"` \| `"ai.probeModel"` \| `"ai.chat"` \| `"ai.generateImage"` \| `"ai.editImage"` \| `"host.secrets.get"` \| `"host.secrets.set"` \| `"host.oauth.authorize"`)[]
+> **requests**: readonly (`"mockup.generate"` \| `"mockup.edit"` \| `"mockup.applyDesignSystem"` \| `"mockup.newRemoteProject"` \| `"mockup.recover"` \| `"mockup.openTurn"` \| `"mockup.importImage"` \| `"mockup.testConnection"` \| `"mockup.extension"` \| `"initialize"` \| `"$/ping"` \| `"shutdown"` \| `"ai.listModels"` \| `"ai.testConnection"` \| `"ai.probeModel"` \| `"ai.chat"` \| `"ai.chatWithEffort"` \| `"ai.generateImage"` \| `"ai.editImage"` \| `"host.secrets.get"` \| `"host.secrets.set"` \| `"host.oauth.authorize"`)[]
 
 ## Methods
 

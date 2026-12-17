@@ -37,4 +37,4 @@ not match `^[a-z][a-z0-9-]{0,31}$` can never be listed there.
 
 > `optional` **protocol?**: `string`
 
-The protocol API version served; defaults to `SYNAPLUG_PROTOCOL_API` (`'1.1.0'`).
+The protocol API version served; defaults to `SYNAPLUG_PROTOCOL_API` (`'1.2.0'`).

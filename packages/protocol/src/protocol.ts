@@ -1,15 +1,16 @@
 /**
  * Synaplug protocol v1 messages: the base shared by every Synaplug host, the
  * `ai.chat` v1 family and the `design.mockup` v1 family (`mockup.ts`).
- * Protocol 1.1 adds image generation (`imageGeneration.ts`) without breaking
- * anything.
+ * Protocol 1.1 adds image generation (`imageGeneration.ts`), protocol 1.2 adds
+ * `ai.chatWithEffort` and the evidence of a model entry (`modelEvidence.ts`),
+ * without breaking anything.
  *
  * Compatibility rule: an older peer validates every message against its own
  * schemas, and a message that fails them is a fault. An addition can therefore
  * only be an OPTIONAL field or a new method (an older peer answers
  * `METHOD_NOT_FOUND`); never an extra value in a closed list, nor an extra
  * required field. `test/protocolCompat.test.ts` checks this against the frozen
- * copy of v1.0.
+ * copies of v1.0 and v1.1.
  *
  * Every message is validated against these schemas on the host side AND on the
  * connector side; an invalid message is a fault of the peer that sent it. The schemas are
@@ -40,7 +41,7 @@ export const SYNAPLUG_PROTOCOL = 1 as const;
  * (absent: `1.0.0`); {@link judgeCompatibility} uses this constant when the
  * host's {@link ManifestProduct} gives no `protocol` of its own.
  */
-export const SYNAPLUG_PROTOCOL_API = '1.1.0' as const;
+export const SYNAPLUG_PROTOCOL_API = '1.2.0' as const;
 
 // ── Methods ───────────────────────────────────────────────────────────────────
 
@@ -51,7 +52,8 @@ export const SYNAPLUG_PROTOCOL_API = '1.1.0' as const;
  * these requests (`accepts.requests`). Each one has its params and result
  * schemas in {@link REQUEST_SCHEMAS}. The 1.1 additions are `ai.generateImage`,
  * `ai.editImage`, `mockup.openTurn`, `mockup.importImage`,
- * `mockup.testConnection` and `mockup.extension`.
+ * `mockup.testConnection` and `mockup.extension`. The 1.2 addition is
+ * `ai.chatWithEffort`.
  */
 export const CORE_REQUESTS = [
   'initialize',
@@ -61,6 +63,8 @@ export const CORE_REQUESTS = [
   'ai.testConnection',
   'ai.probeModel',
   'ai.chat',
+  // Protocol 1.2: a conversation with an explicit, advertised reasoning effort.
+  'ai.chatWithEffort',
   // Protocol 1.1: image generation, a capability of an `ai.chat` model (`imageGeneration.ts`).
   'ai.generateImage',
   'ai.editImage',
@@ -289,6 +293,11 @@ export const initializeResultSchema = z.object({
    * does when it is `false` is not specified.
    */
   sandbox: z.object({ permission: z.boolean() }),
+  /**
+   * Protocol 1.2: `true` when the connector implements `ai.chatWithEffort`.
+   * Absent or `false`: the host never sends that method.
+   */
+  extendedReasoningEffort: z.boolean().optional(),
 });
 /** Inferred type of {@link initializeResultSchema}. */
 export type InitializeResult = z.infer<typeof initializeResultSchema>;
@@ -968,6 +977,70 @@ export const chatParamsSchema = z.object({
 /** Inferred type of {@link chatParamsSchema}. */
 export type ChatParams = z.infer<typeof chatParamsSchema>;
 
+/**
+ * Protocol 1.2: the identifier of a reasoning effort level, 1 to 48 characters.
+ * It is the provider's own identifier, opaque and compared exactly, case
+ * included: neither peer orders, maps or replaces it.
+ */
+export const effortIdentifierSchema = z
+  .string()
+  .min(1)
+  .max(48)
+  .regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/);
+
+/**
+ * Protocol 1.2: the params of `ai.chatWithEffort`. Those of `ai.chat`, with a
+ * required `reasoningEffort` that takes any advertised identifier.
+ */
+export const chatWithEffortParamsSchema = chatParamsSchema.extend({
+  request: chatRequestSchema.extend({ reasoningEffort: effortIdentifierSchema }),
+});
+/** Inferred type of {@link chatWithEffortParamsSchema}. */
+export type ChatWithEffortParams = z.infer<typeof chatWithEffortParamsSchema>;
+
+const evidenceSource = z.enum(CAPABILITY_SOURCES).exclude(['default']);
+const flagFact = z.object({ value: z.boolean(), source: evidenceSource });
+const limitFact = z.object({ value: z.number().int().positive(), source: evidenceSource });
+
+/**
+ * Protocol 1.2: what the connector knows about a model, fact by fact. A missing
+ * member means unknown. It is never filled from `capabilities`, and an estimate
+ * is not a fact: the origin `default` is refused. When the evidence denies a
+ * feature, `capabilities` must deny it too.
+ */
+export const modelEvidenceSchema = z.object({
+  /** Facts about this exact model on this endpoint, each with its origin. Limits count tokens. */
+  native: z.object({
+    contextWindow: limitFact.optional(),
+    maxOutput: limitFact.optional(),
+    vision: flagFact.optional(),
+    tools: flagFact.optional(),
+    forcedToolChoice: flagFact.optional(),
+    reasoning: flagFact.optional(),
+    reasoningEffort: flagFact.optional(),
+    temperature: flagFact.optional(),
+    promptCache: flagFact.optional(),
+    streaming: flagFact.optional(),
+  }),
+  /** What the connector can carry on this connection: a ceiling, or whether it forwards the feature. */
+  adapter: z.object({
+    contextWindow: z.number().int().positive().optional(),
+    maxOutput: z.number().int().positive().optional(),
+    vision: z.boolean().optional(),
+    tools: z.boolean().optional(),
+    forcedToolChoice: z.boolean().optional(),
+    reasoning: z.boolean().optional(),
+    reasoningEffort: z.boolean().optional(),
+    temperature: z.boolean().optional(),
+    promptCache: z.boolean().optional(),
+    streaming: z.boolean().optional(),
+  }),
+});
+/** Inferred type of {@link modelEvidenceSchema}. */
+export type ModelEvidence = z.infer<typeof modelEvidenceSchema>;
+/** The members of {@link ModelEvidence} that say whether a feature exists. */
+export type EvidenceFeature = Exclude<keyof ModelEvidence['native'], 'contextWindow' | 'maxOutput'>;
+
 /** A model of an `ai.listModels` result. */
 export const modelEntrySchema = z.object({
   /**
@@ -985,6 +1058,17 @@ export const modelEntrySchema = z.object({
   sources: capabilitySourcesSchema.optional(),
   /** Protocol 1.1: the origin of the capabilities tracked after v1 (`capabilitySourcesOf` merges them). */
   extraSources: extraCapabilitySourcesSchema.optional(),
+  /**
+   * Protocol 1.2: the levels the connector forwards for this model and this
+   * connection, at most 32, distinct. Absent: unknown. Empty: none.
+   */
+  reasoningEffortLevels: z
+    .array(effortIdentifierSchema)
+    .max(32)
+    .refine((levels) => new Set(levels).size === levels.length, 'duplicate level')
+    .optional(),
+  /** Protocol 1.2: {@link modelEvidenceSchema}. Absent: read `capabilities` as in 1.1. */
+  evidence: modelEvidenceSchema.optional(),
 });
 /** Inferred type of {@link modelEntrySchema}. */
 export type ModelEntry = z.infer<typeof modelEntrySchema>;
@@ -1161,6 +1245,7 @@ export const REQUEST_SCHEMAS = {
   'ai.testConnection': { params: testConnectionParamsSchema, result: testConnectionResultSchema },
   'ai.probeModel': { params: probeModelParamsSchema, result: probeModelResultSchema },
   'ai.chat': { params: chatParamsSchema, result: chatResultSchema },
+  'ai.chatWithEffort': { params: chatWithEffortParamsSchema, result: chatResultSchema },
   ...IMAGE_REQUEST_SCHEMAS,
   ...MOCKUP_REQUEST_SCHEMAS,
   'host.secrets.get': { params: secretsGetParamsSchema, result: secretsGetResultSchema },

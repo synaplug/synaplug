@@ -167,7 +167,7 @@ Example: an `ai.listModels` response with one model that only produces images.
 
 > **Known limitation.** In the reference zod schema the setting value pattern is
 > case-insensitive, so `1024X1024` is valid. The generated JSON Schema
-> (`schemas/protocol-v1.1.schema.json`) carries the same pattern without the flag, so a JSON
+> (`schemas/protocol-v1.2.schema.json`) carries the same pattern without the flag, so a JSON
 > Schema validator rejects upper-case letters. An implementation that relies on the JSON Schema
 > accepts fewer values than the reference implementation.
 

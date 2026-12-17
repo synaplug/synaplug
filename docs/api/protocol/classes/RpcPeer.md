@@ -92,7 +92,7 @@ request for an accepted method is answered with `METHOD_NOT_FOUND`.
 
 ##### M
 
-`M` *extends* `"mockup.generate"` \| `"mockup.edit"` \| `"mockup.applyDesignSystem"` \| `"mockup.newRemoteProject"` \| `"mockup.recover"` \| `"mockup.openTurn"` \| `"mockup.importImage"` \| `"mockup.testConnection"` \| `"mockup.extension"` \| `"initialize"` \| `"$/ping"` \| `"shutdown"` \| `"ai.listModels"` \| `"ai.testConnection"` \| `"ai.probeModel"` \| `"ai.chat"` \| `"ai.generateImage"` \| `"ai.editImage"` \| `"host.secrets.get"` \| `"host.secrets.set"` \| `"host.oauth.authorize"`
+`M` *extends* `"mockup.generate"` \| `"mockup.edit"` \| `"mockup.applyDesignSystem"` \| `"mockup.newRemoteProject"` \| `"mockup.recover"` \| `"mockup.openTurn"` \| `"mockup.importImage"` \| `"mockup.testConnection"` \| `"mockup.extension"` \| `"initialize"` \| `"$/ping"` \| `"shutdown"` \| `"ai.listModels"` \| `"ai.testConnection"` \| `"ai.probeModel"` \| `"ai.chat"` \| `"ai.chatWithEffort"` \| `"ai.generateImage"` \| `"ai.editImage"` \| `"host.secrets.get"` \| `"host.secrets.set"` \| `"host.oauth.authorize"`
 
 #### Parameters
 
@@ -267,7 +267,7 @@ protocol error. The peer does not check that the other side accepts
 
 ##### M
 
-`M` *extends* `"mockup.generate"` \| `"mockup.edit"` \| `"mockup.applyDesignSystem"` \| `"mockup.newRemoteProject"` \| `"mockup.recover"` \| `"mockup.openTurn"` \| `"mockup.importImage"` \| `"mockup.testConnection"` \| `"mockup.extension"` \| `"initialize"` \| `"$/ping"` \| `"shutdown"` \| `"ai.listModels"` \| `"ai.testConnection"` \| `"ai.probeModel"` \| `"ai.chat"` \| `"ai.generateImage"` \| `"ai.editImage"` \| `"host.secrets.get"` \| `"host.secrets.set"` \| `"host.oauth.authorize"`
+`M` *extends* `"mockup.generate"` \| `"mockup.edit"` \| `"mockup.applyDesignSystem"` \| `"mockup.newRemoteProject"` \| `"mockup.recover"` \| `"mockup.openTurn"` \| `"mockup.importImage"` \| `"mockup.testConnection"` \| `"mockup.extension"` \| `"initialize"` \| `"$/ping"` \| `"shutdown"` \| `"ai.listModels"` \| `"ai.testConnection"` \| `"ai.probeModel"` \| `"ai.chat"` \| `"ai.chatWithEffort"` \| `"ai.generateImage"` \| `"ai.editImage"` \| `"host.secrets.get"` \| `"host.secrets.set"` \| `"host.oauth.authorize"`
 
 #### Parameters
 
