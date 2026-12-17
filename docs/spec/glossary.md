@@ -52,11 +52,13 @@ Source: [`protocol.ts`](../../packages/protocol/src/protocol.ts), [`jsonRpc.ts`]
 
 **Extension.** A provider-specific operation of a `design.mockup` connector, declared with one `extension:<name>` feature each and called through `mockup.extension`. The host calls only the declared names. See [design-mockup.md](design-mockup.md).
 
+**Evidence.** What a connector knows about one model, fact by fact (`ModelEvidence`), since protocol 1.2: facts about the model (`native`) and what the connector can carry (`adapter`). A missing fact is unknown. See [models.md](models.md#model-evidence).
+
 **Extra sources.** The `extraSources` record (since protocol 1.1) that carries the capability sources of capabilities tracked after v1 (`imageGeneration`, `text`, `pricing`, `costPerCall`). Its keys are free-form so that an older peer still accepts the message. See [models.md](models.md).
 
 ## F
 
-**Family.** A named, versioned set of methods for one kind of service. Protocol 1.1 defines `ai.chat` version 1 and `design.mockup` version 1. See [overview.md](overview.md#families-and-capabilities).
+**Family.** A named, versioned set of methods for one kind of service. Protocol 1.2 defines `ai.chat` version 1 and `design.mockup` version 1. See [overview.md](overview.md#families-and-capabilities).
 
 **Fault.** An invalid or unacceptable received message (a protocol error). The reference peer reports it through `onProtocolError`, and the receiving side treats the other side as faulty. See [reference-peer.md](reference-peer.md).
 
@@ -132,7 +134,7 @@ Source: [`protocol.ts`](../../packages/protocol/src/protocol.ts), [`jsonRpc.ts`]
 
 **Project key.** In `design.mockup`, an opaque key the host derives for one of its projects: 16 to 64 lowercase hexadecimal characters, never the project's path. See [design-mockup.md](design-mockup.md).
 
-**Protocol API version.** The semantic version of the protocol, `1.1.0` (`SYNAPLUG_PROTOCOL_API`). A manifest targets it with its `protocol` range; the host sends it as `initialize.protocolVersion`. See [versioning.md](versioning.md).
+**Protocol API version.** The semantic version of the protocol, `1.2.0` (`SYNAPLUG_PROTOCOL_API`). A manifest targets it with its `protocol` range; the host sends it as `initialize.protocolVersion`. See [versioning.md](versioning.md).
 
 **Protocol number.** The protocol's major number, `1` (`SYNAPLUG_PROTOCOL`), sent as `initialize.protocol`. See [versioning.md](versioning.md).
 

@@ -1,14 +1,14 @@
 # 0002: Partial model evidence and adapter support
 
-| Field          | Value                                                      |
-| -------------- | ---------------------------------------------------------- |
-| Number         | 0002                                                       |
-| Status         | Accepted                                                   |
-| Authors        | @aergalant                                                 |
-| Discussion     | [Issue 11](https://github.com/synaplug/synaplug/issues/11) |
-| Compatibility  | Compatible                                                 |
-| Target version | 1.2.0                                                      |
-| Implementation | None                                                       |
+| Field          | Value                                                           |
+| -------------- | --------------------------------------------------------------- |
+| Number         | 0002                                                            |
+| Status         | Accepted                                                        |
+| Authors        | @aergalant                                                      |
+| Discussion     | [Issue 11](https://github.com/synaplug/synaplug/issues/11)      |
+| Compatibility  | Compatible                                                      |
+| Target version | 1.2.0                                                           |
+| Implementation | [Pull request 21](https://github.com/synaplug/synaplug/pull/21) |
 
 ## Summary
 

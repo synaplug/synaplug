@@ -1,7 +1,7 @@
 # @synaplug/host
 
-Run a trusted, signed Synaplug 1.1 chat connector in a Node.js process. Use Node.js 22.18 or
-later with the peers `@synaplug/protocol` 1.1 and `zod` 4.3.4 or later in the 4.x series.
+Run a trusted, signed Synaplug 1.2 or 1.1 chat connector in a Node.js process. Use Node.js 22.18 or
+later with the peers `@synaplug/protocol` 1.2 and `zod` 4.3.4 or later in the 4.x series.
 TypeScript users need the Node.js types. The SDK is only a development dependency.
 
 ## Verify and open a session
@@ -69,10 +69,15 @@ and a 100-to-1 expansion limit above 1 MiB per file.
   The optional diagnostic callback receives only host lifecycle codes. Treat provider
   errors, output and progress messages as untrusted and potentially sensitive.
 - The host negotiates `ai.chat` v1. It exposes `ai.listModels`, `ai.testConnection`,
-  `ai.probeModel` and `ai.chat`. Each call accepts a signal, `onDelta` and `onProgress`.
+  `ai.probeModel`, `ai.chat` and `ai.chatWithEffort`. Each call accepts a signal, `onDelta` and `onProgress`.
   It awaits callbacks in order before resolving. A handler failure, more than 256 pending
   callbacks or more than 4,194,304 buffered UTF-16 code units cancels the call.
   An already running callback must observe cancellation itself. A deadline is recommended.
+- `ai.chatWithEffort` needs a connector that advertises it and a level that the last
+  `ai.listModels` of the same session gives for the model. Otherwise the host refuses the call
+  before sending it, with a `PackageError` whose reason is `effort_not_supported` or
+  `effort_not_listed`. It never falls back on `ai.chat` or on another level. A result whose
+  `reportedReasoningEffort` differs from the requested level is refused with `effort_mismatch`.
 - Heartbeats detect a stalled process. `stop()` requests shutdown and waits for cleanup.
   `closed` settles after cleanup even on an unexpected exit. The host never retries a call.
 

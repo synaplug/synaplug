@@ -222,7 +222,7 @@ The host describes itself with a `ManifestProduct`; the package knows no host:
 | `id`       | string                           | yes      | The host id, looked up in `products`.                                                                                                                           |
 | `api`      | string                           | yes      | The host's own connector API version: a version matching the manifest `version` pattern (prerelease ignored).                                                   |
 | `families` | record of family name to version | yes      | The families the host serves, each at one version.                                                                                                              |
-| `protocol` | string                           | no       | The protocol API version the host serves, a version matching the manifest `version` pattern (prerelease ignored). Default: `SYNAPLUG_PROTOCOL_API` (`'1.1.0'`). |
+| `protocol` | string                           | no       | The protocol API version the host serves, a version matching the manifest `version` pattern (prerelease ignored). Default: `SYNAPLUG_PROTOCOL_API` (`'1.2.0'`). |
 
 `judgeCompatibility(declared, product)` takes the `protocol` and `products` fields of a manifest (or of a catalog version) and returns `{ ok: true }` or `{ ok: false, refusal }`. It applies these rules in order:
 

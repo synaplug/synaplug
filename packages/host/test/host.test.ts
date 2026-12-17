@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 import { build } from 'vite';
 import { pack } from '@synaplug/sdk/pack';
-import { RPC_ERRORS } from '@synaplug/protocol';
+import { RPC_ERRORS, type ModelEntry } from '@synaplug/protocol';
 import { openConnector, inspectPackage, type HostOptions } from '../src/index.js';
 
 const { publicKey, privateKey } = generateKeyPairSync('ed25519');
@@ -124,6 +124,198 @@ test('carries per-field evidence and a correlated tool reply through both peers'
     await session.stop();
   }
 });
+const capabilities = {
+  contextWindow: 8192,
+  maxOutput: 1024,
+  vision: false,
+  tools: 'unknown',
+  forcedToolChoice: 'unknown',
+  reasoning: true,
+  promptCache: false,
+  streaming: true,
+} as const;
+const model = (id: string, more: Partial<ModelEntry> = {}): ModelEntry => ({
+  id,
+  displayName: id,
+  origin: 'declared',
+  capabilities,
+  ...more,
+});
+const withEffort = (id: string, reasoningEffort: string) => ({
+  ...params(id),
+  request: { ...request, reasoningEffort },
+});
+
+test('sends only the levels this session listed, exactly, and passes the evidence on', async () => {
+  const evidence = {
+    native: { reasoningEffort: { value: true, source: 'declared' as const } },
+    adapter: {},
+  };
+  const models = [
+    model('deep', { reasoningEffortLevels: ['low', 'max', 'High'], evidence }),
+    model('silent'),
+    model('fixed', {
+      capabilities: { ...capabilities, reasoningEffort: false },
+      reasoningEffortLevels: ['max'],
+      evidence: { native: {}, adapter: { reasoningEffort: false } },
+    }),
+    model('slow', { reasoningEffortLevels: ['max'] }),
+    model('substituted', { reasoningEffortLevels: ['max'] }),
+    model('confirmed', { reasoningEffortLevels: ['max'] }),
+  ];
+  const options = { ...policy, settings: { models } };
+  const session = await openConnector(zip, options);
+  try {
+    expect(session.initialized.extendedReasoningEffort).toBe(true);
+    const call = (id: string, level: string) =>
+      session.call('ai.chatWithEffort', withEffort(id, level));
+    await expect(call('deep', 'max')).rejects.toThrow('effort_not_listed');
+    const list = await session.call('ai.listModels', { connectionId });
+    expect(list.models).toEqual(models);
+    // What the application does with the result does not widen what the host sends.
+    list.models[1]!.reasoningEffortLevels = ['max'];
+    for (const [id, level] of [
+      ['deep', 'medium'],
+      ['deep', 'high'],
+      ['silent', 'max'],
+      ['fixed', 'max'],
+      ['missing', 'max'],
+    ] as const)
+      await expect(call(id, level)).rejects.toThrow('effort_not_listed');
+
+    for (const level of ['low', 'max', 'High']) {
+      const seen: string[] = [];
+      const result = await session.call('ai.chatWithEffort', withEffort('deep', level), {
+        onDelta: (d) => void seen.push(`${d.type}:${d.text}`),
+      });
+      expect(result.content).toEqual([{ type: 'text', text: level }]);
+      expect(seen).toEqual(['thinking:plan', 'delta:a']);
+    }
+    expect(await call('confirmed', 'max')).toMatchObject({ reportedReasoningEffort: 'max' });
+    expect(await call('deep', 'max')).not.toHaveProperty('reportedReasoningEffort');
+    await expect(call('substituted', 'max')).rejects.toMatchObject({
+      code: RPC_ERRORS.PROVIDER_ERROR,
+      data: { kind: 'INVALID_REQUEST', providerCode: 'reasoning_effort_mismatch' },
+    });
+    const controller = new AbortController();
+    await expect(
+      session.call('ai.chatWithEffort', withEffort('slow', 'max'), {
+        signal: controller.signal,
+        onDelta: (d) => {
+          if (d.text === 'a') controller.abort();
+        },
+      }),
+    ).rejects.toMatchObject({ code: RPC_ERRORS.REQUEST_CANCELLED });
+    expect(await session.call('ai.testConnection', { connectionId })).toEqual({ state: 'ok' });
+  } finally {
+    await session.stop();
+  }
+  // A list of an earlier session does not count.
+  const next = await openConnector(zip, options);
+  try {
+    await expect(next.call('ai.chatWithEffort', withEffort('deep', 'max'))).rejects.toThrow(
+      'effort_not_listed',
+    );
+  } finally {
+    await next.stop();
+  }
+});
+
+test('keeps ai.chat for a connector that does not advertise the method', async () => {
+  const models = [model('echo', { reasoningEffortLevels: ['max'] })];
+  const session = await openConnector(zip, {
+    ...policy,
+    settings: { models, withoutEffort: true },
+  });
+  try {
+    expect(session.initialized).not.toHaveProperty('extendedReasoningEffort');
+    await session.call('ai.listModels', { connectionId });
+    await expect(session.call('ai.chatWithEffort', withEffort('echo', 'max'))).rejects.toThrow(
+      'effort_not_supported',
+    );
+    const legacy = { ...params('echo'), request: { ...request, reasoningEffort: 'high' as const } };
+    expect((await session.call('ai.chat', legacy)).content).toEqual([{ type: 'text', text: 'ab' }]);
+  } finally {
+    await session.stop();
+  }
+});
+
+/** A connector without the SDK. It answers what it is given and logs the other methods it gets. */
+const raw = (initialize: object, list: object, effort?: object) =>
+  archive(
+    {},
+    Buffer.from(`
+      const answers = ${JSON.stringify({
+        initialize: {
+          families: [{ family: 'ai.chat', version: 1 }],
+          sdkVersion: 'none',
+          sandbox: { permission: true },
+          ...initialize,
+        },
+        'ai.listModels': list,
+        ...(effort && { 'ai.chatWithEffort': effort }),
+        'ai.testConnection': { state: 'ok' },
+        '$/ping': { ok: true },
+        shutdown: null,
+      })};
+      const others = [];
+      process.on('message', ({ id, method }) => {
+        const body = method in answers
+          ? { result: method === 'ai.testConnection' ? { state: 'ok', detail: others.join() } : answers[method] }
+          : { error: { code: -32601, message: 'unknown method: ' + method } };
+        if (!(method in answers)) others.push(method);
+        process.send({ jsonrpc: '2.0', id, ...body });
+        if (method === 'shutdown') setTimeout(() => process.exit(0), 20);
+      });
+      process.once('disconnect', () => process.exit(0));
+    `),
+  );
+
+test('surfaces a refused method without a second attempt or a fallback', async () => {
+  const list = { models: [model('deep', { reasoningEffortLevels: ['max'] })] };
+  const session = await openConnector(raw({ extendedReasoningEffort: true }, list), policy);
+  try {
+    await session.call('ai.listModels', { connectionId });
+    await expect(
+      session.call('ai.chatWithEffort', withEffort('deep', 'max')),
+    ).rejects.toMatchObject({ code: RPC_ERRORS.METHOD_NOT_FOUND });
+    const { detail } = await session.call('ai.testConnection', { connectionId });
+    expect(detail).toBe('ai.chatWithEffort');
+  } finally {
+    await session.stop();
+  }
+});
+
+test('refuses a result that reports another level than the one requested', async () => {
+  const list = { models: [model('deep', { reasoningEffortLevels: ['max'] })] };
+  const answer = { content: [{ type: 'text', text: 'ok' }], reportedReasoningEffort: 'high' };
+  const session = await openConnector(raw({ extendedReasoningEffort: true }, list, answer), policy);
+  try {
+    await session.call('ai.listModels', { connectionId });
+    await expect(session.call('ai.chatWithEffort', withEffort('deep', 'max'))).rejects.toThrow(
+      'effort_mismatch',
+    );
+    expect(await session.call('ai.testConnection', { connectionId })).toMatchObject({
+      state: 'ok',
+    });
+  } finally {
+    await session.stop();
+  }
+});
+
+test('ends the session of a connector that sends malformed evidence', async () => {
+  const diagnostic = vi.fn();
+  const bad = { ...model('deep'), evidence: { native: {}, adapter: { maxOutput: 0 } } };
+  const session = await openConnector(raw({}, { models: [bad] }), { ...policy, diagnostic });
+  try {
+    await expect(session.call('ai.listModels', { connectionId })).rejects.toThrow();
+    await session.closed;
+    expect(diagnostic).toHaveBeenCalledWith('protocol_error');
+  } finally {
+    await session.stop();
+  }
+});
+
 test('checks signatures, digests and approval before any process starts', async () => {
   const approve = vi.fn(() => false);
   const diagnostic = vi.fn();

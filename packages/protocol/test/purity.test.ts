@@ -58,6 +58,7 @@ describe('src: a pure module', () => {
       'jsonRpc.ts',
       'manifest.ts',
       'mockup.ts',
+      'modelEvidence.ts',
       'permissions.ts',
       'pricing.ts',
       'protocol.ts',

@@ -181,23 +181,27 @@ describe('readManifest: the protocol range decides', () => {
   });
 
   it('a protocol range that does not cover the one served is refused, even if the host is listed', () => {
-    expect(readManifest(validManifest({ protocol: '^1.2.0' }), TEST_HOST)).toMatchObject({
+    expect(readManifest(validManifest({ protocol: '^1.3.0' }), TEST_HOST)).toMatchObject({
       ok: false,
-      refusal: { reason: 'protocol_not_covered', wanted: '^1.2.0', protocol: '1.1.0' },
+      refusal: { reason: 'protocol_not_covered', wanted: '^1.3.0', protocol: '1.2.0' },
     });
     expect(readManifest(withoutProducts({ protocol: '^2.0.0' }), TEST_HOST)).toMatchObject({
       ok: false,
       refusal: { reason: 'protocol_not_covered' },
     });
-    // A host that still serves 1.0 refuses a connector that requires 1.1.
-    expect(
-      readManifest(withoutProducts({ protocol: '^1.1.0' }), {
-        id: TEST_HOST_ID,
-        api: '1.0.0',
-        families: { 'ai.chat': 1 },
-        protocol: '1.0.0',
-      }),
-    ).toMatchObject({ ok: false, refusal: { reason: 'protocol_not_covered' } });
+    // A host that serves an earlier version refuses a connector that requires a later one.
+    for (const [range, protocol] of [
+      ['^1.1.0', '1.0.0'],
+      ['^1.2.0', '1.1.0'],
+    ])
+      expect(
+        readManifest(withoutProducts({ protocol: range }), {
+          id: TEST_HOST_ID,
+          api: '1.0.0',
+          families: { 'ai.chat': 1 },
+          protocol,
+        }),
+      ).toMatchObject({ ok: false, refusal: { reason: 'protocol_not_covered' } });
   });
 
   it('without `protocol`, the v1.0 rule holds: the host must be listed', () => {

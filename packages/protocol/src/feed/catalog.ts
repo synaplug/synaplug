@@ -605,7 +605,7 @@ export interface CatalogProduct {
   api: string;
   /** The families the host serves, with their version; a version must match exactly. */
   families: Readonly<Record<string, number>>;
-  /** The protocol API version served; defaults to `SYNAPLUG_PROTOCOL_API` (`1.1.0`). */
+  /** The protocol API version served; defaults to `SYNAPLUG_PROTOCOL_API` (`1.2.0`). */
   protocol?: string;
 }
 

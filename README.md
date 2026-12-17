@@ -11,8 +11,8 @@ to an external service, such as a model provider or a design service.
 - Host and connector exchange JSON-RPC 2.0 messages. Every message is validated against the
   protocol schemas on both sides, and an invalid message is a fault.
 
-The current protocol version is **1.1**. It defines the `ai.chat` family (chat, model listing,
-connection test, model probing, image generation and editing) and the `design.mockup` family.
+The current protocol version is **1.2**. It defines the `ai.chat` family (chat, with an explicit
+reasoning effort when a model offers it, model listing, connection test, model probing, image generation and editing) and the `design.mockup` family.
 
 ## Project status
 

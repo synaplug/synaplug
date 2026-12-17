@@ -34,7 +34,7 @@ Field tables use the following notation:
 
 The schemas are written with zod in the package. JSON Schema versions,
 generated from them, are in
-[`schemas/protocol-v1.1.schema.json`](../../packages/protocol/schemas/protocol-v1.1.schema.json),
+[`schemas/protocol-v1.2.schema.json`](../../packages/protocol/schemas/protocol-v1.2.schema.json),
 under `jsonrpc.*` and `methods.*`. The zod schemas remain the reference.
 
 ## Messages
@@ -302,12 +302,12 @@ The package exports four builders. They do not validate their arguments.
 Each method has a fixed direction. Four lists in `protocol.ts` say which side
 sends what:
 
-| Constant               | Sender    | Receiver  | Kind          | Methods                                                                                                                                                                                                                                                                                                                                   |
-| ---------------------- | --------- | --------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CORE_REQUESTS`        | host      | connector | requests      | `initialize`, `$/ping`, `shutdown`, `ai.listModels`, `ai.testConnection`, `ai.probeModel`, `ai.chat`, `ai.generateImage`, `ai.editImage`, `mockup.generate`, `mockup.edit`, `mockup.applyDesignSystem`, `mockup.newRemoteProject`, `mockup.recover`, `mockup.openTurn`, `mockup.importImage`, `mockup.testConnection`, `mockup.extension` |
-| `CORE_NOTIFICATIONS`   | host      | connector | notifications | `connections.changed`, `$/cancelRequest`                                                                                                                                                                                                                                                                                                  |
-| `PLUGIN_REQUESTS`      | connector | host      | requests      | `host.secrets.get`, `host.secrets.set`, `host.oauth.authorize`                                                                                                                                                                                                                                                                            |
-| `PLUGIN_NOTIFICATIONS` | connector | host      | notifications | `ai.delta`, `$/progress`, `host.log`, `host.netlog`                                                                                                                                                                                                                                                                                       |
+| Constant               | Sender    | Receiver  | Kind          | Methods                                                                                                                                                                                                                                                                                                                                                        |
+| ---------------------- | --------- | --------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CORE_REQUESTS`        | host      | connector | requests      | `initialize`, `$/ping`, `shutdown`, `ai.listModels`, `ai.testConnection`, `ai.probeModel`, `ai.chat`, `ai.chatWithEffort`, `ai.generateImage`, `ai.editImage`, `mockup.generate`, `mockup.edit`, `mockup.applyDesignSystem`, `mockup.newRemoteProject`, `mockup.recover`, `mockup.openTurn`, `mockup.importImage`, `mockup.testConnection`, `mockup.extension` |
+| `CORE_NOTIFICATIONS`   | host      | connector | notifications | `connections.changed`, `$/cancelRequest`                                                                                                                                                                                                                                                                                                                       |
+| `PLUGIN_REQUESTS`      | connector | host      | requests      | `host.secrets.get`, `host.secrets.set`, `host.oauth.authorize`                                                                                                                                                                                                                                                                                                 |
+| `PLUGIN_NOTIFICATIONS` | connector | host      | notifications | `ai.delta`, `$/progress`, `host.log`, `host.netlog`                                                                                                                                                                                                                                                                                                            |
 
 The types `CoreRequestMethod` and `PluginRequestMethod` are the members of
 `CORE_REQUESTS` and `PLUGIN_REQUESTS`. `MOCKUP_CORE_REQUESTS` lists the
@@ -340,6 +340,7 @@ merged into it.
 | `ai.testConnection`        | host → connector | 1.0   | `testConnectionParamsSchema`          | `testConnectionResultSchema`       | [Models](models.md#aitestconnection)                               |
 | `ai.probeModel`            | host → connector | 1.0   | `probeModelParamsSchema`              | `probeModelResultSchema`           | [Models](models.md#aiprobemodel)                                   |
 | `ai.chat`                  | host → connector | 1.0   | `chatParamsSchema`                    | `chatResultSchema`                 | [`ai.chat` family](ai-chat.md#aichat)                              |
+| `ai.chatWithEffort`        | host → connector | 1.2   | `chatWithEffortParamsSchema`          | `chatWithEffortResultSchema`       | [`ai.chat` family](ai-chat.md#aichatwitheffort)                    |
 | `ai.generateImage`         | host → connector | 1.1   | `generateImageParamsSchema`           | `generateImageResultSchema`        | [Images](images.md#aigenerateimage)                                |
 | `ai.editImage`             | host → connector | 1.1   | `editImageParamsSchema`               | `generateImageResultSchema`        | [Images](images.md#aieditimage)                                    |
 | `mockup.generate`          | host → connector | 1.0   | `mockupGenerateParamsSchema`          | `mockupOutcomeSchema`              | [`design.mockup` family](design-mockup.md#mockupgenerate)          |
@@ -357,7 +358,9 @@ merged into it.
 
 "Since" is the protocol API version that added the method: 1.0 methods are in
 the frozen 1.0 copy of the protocol (`test/frozen/protocol-v1.0.frozen.json`),
-1.1 methods only in the current one.
+1.1 methods also in the frozen 1.1 copy
+(`test/frozen/protocol-v1.1.frozen.json`), and the 1.2 method only in the
+current one.
 
 "none: omitted" means that the `params` schema accepts only `undefined`: the
 request MUST NOT have a `params` member. A `$/ping` or `shutdown` request
@@ -407,7 +410,7 @@ with `$/cancelRequest` is described in
 
 ## Compatibility
 
-`SYNAPLUG_PROTOCOL` is `1`, and `SYNAPLUG_PROTOCOL_API` is `"1.1.0"`. A peer
+`SYNAPLUG_PROTOCOL` is `1`, and `SYNAPLUG_PROTOCOL_API` is `"1.2.0"`. A peer
 validates every message against its own schemas, and a message that fails
 them is a fault. A compatible addition can therefore only be:
 

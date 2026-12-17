@@ -293,7 +293,7 @@ describe('catalog: the protocol range decides, then the range of the named produ
   it('protocol not covered, or named product out of range: the version is neither offered nor taken as an update', () => {
     const c = catalog([
       version('1.0.0'),
-      protocolOnly('1.1.0', '^1.2.0'),
+      protocolOnly('1.1.0', '^1.3.0'),
       protocolOnly('1.2.0', '^1.0.0', { [TEST_HOST_ID]: { api: '^2.0.0' } }),
     ]);
     expect(

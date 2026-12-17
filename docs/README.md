@@ -1,6 +1,6 @@
 # Synaplug documentation
 
-This folder documents the Synaplug connector protocol, version 1.1, and its reference package [`@synaplug/protocol`](../packages/protocol/README.md). The code of `packages/protocol` is the source of truth: where a page and the code disagree, the code wins, and the difference is a documentation bug.
+This folder documents the Synaplug connector protocol, version 1.2, and its reference package [`@synaplug/protocol`](../packages/protocol/README.md). The code of `packages/protocol` is the source of truth: where a page and the code disagree, the code wins, and the difference is a documentation bug.
 
 | Section                                   | Content                                                                                   |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------- |
@@ -29,8 +29,8 @@ Messages and sessions:
 
 Families:
 
-8. [The `ai.chat` family](spec/ai-chat.md): conversations, content blocks, tools, streaming with `ai.delta`, provider errors.
-9. [Models](spec/models.md): `ai.listModels`, `ai.testConnection`, `ai.probeModel`, model capabilities and their sources.
+8. [The `ai.chat` family](spec/ai-chat.md): conversations, explicit reasoning effort, content blocks, tools, streaming with `ai.delta`, provider errors.
+9. [Models](spec/models.md): `ai.listModels`, `ai.testConnection`, `ai.probeModel`, model capabilities, their sources and the evidence behind them.
 10. [Model pricing and cost estimation](spec/pricing.md): declared prices, measured prices, `estimateChatCost`.
 11. [Image generation and editing](spec/images.md): `ai.generateImage` and `ai.editImage`, a capability of `ai.chat` models.
 12. [The `design.mockup` family](spec/design-mockup.md): mockup providers, features, outcomes.
@@ -43,11 +43,11 @@ Packaging and distribution:
 
 Across the protocol:
 
-16. [Versioning and compatibility](spec/versioning.md): version numbers, the compatibility rule, frozen copies.
+16. [Versioning and compatibility](spec/versioning.md): version numbers, moving to 1.2, the compatibility rule, frozen copies.
 17. [Limits](spec/limits.md): every size and count bound, and what is not bounded.
 18. [Security considerations](spec/security.md): the trust model, and what is left to the host.
 19. [Conformance](spec/conformance.md): how to check an implementation, and checklists for hosts and connectors.
-20. [Unspecified points and known limitations](spec/unspecified.md): every open point of protocol 1.1, by topic.
+20. [Unspecified points and known limitations](spec/unspecified.md): every open point of protocol 1.2, by topic.
 
 ## Guides
 

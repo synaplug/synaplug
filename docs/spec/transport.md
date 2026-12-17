@@ -168,7 +168,7 @@ Example: the host's `initialize` request.
   "method": "initialize",
   "params": {
     "protocol": 1,
-    "protocolVersion": "1.1.0",
+    "protocolVersion": "1.2.0",
     "product": { "id": "test-host", "api": "1.0.0", "version": "0.1.0" },
     "locale": "en",
     "families": ["ai.chat"],

@@ -1,10 +1,10 @@
 # Versioning and compatibility
 
 The protocol carries two version numbers: the protocol number `SYNAPLUG_PROTOCOL` (`1`) and the
-protocol API version `SYNAPLUG_PROTOCOL_API` (`1.1.0`). Each family of methods has its own integer
+protocol API version `SYNAPLUG_PROTOCOL_API` (`1.2.0`). Each family of methods has its own integer
 version, and the manifest and update feed formats have their own format identifiers. This page
-defines these identifiers, lists what protocol 1.1 adds to 1.0, states the compatibility rule that
-the test suite enforces between the two, describes how the protocol is frozen, and gives the
+defines these identifiers, lists what protocol 1.1 adds to 1.0 and what 1.2 adds to 1.1, says how to
+move to 1.2, states the compatibility rule that the test suite enforces between versions, describes how the protocol is frozen, and gives the
 version rule of the `@synaplug/protocol` npm package.
 
 Source: [`protocol.ts`](../../packages/protocol/src/protocol.ts),
@@ -28,7 +28,7 @@ In the code, "core" names the host and "plugin" names the connector (`CORE_REQUE
 | Symbol                  | Value             | Type                    | Where it appears                                                                                                                                                                                                                                                      |
 | ----------------------- | ----------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SYNAPLUG_PROTOCOL`     | `1`               | number                  | `initialize` params `protocol` (a literal: any other value fails validation); `protocol` field of the frozen copies.                                                                                                                                                  |
-| `SYNAPLUG_PROTOCOL_API` | `'1.1.0'`         | string (semver `x.y.z`) | `initialize` params `protocolVersion`; the default of `ManifestProduct.protocol` and `CatalogProduct.protocol`; the version a manifest `protocol` range or a catalog version `protocol` range must cover; the name of the generated file `protocol-v1.1.schema.json`. |
+| `SYNAPLUG_PROTOCOL_API` | `'1.2.0'`         | string (semver `x.y.z`) | `initialize` params `protocolVersion`; the default of `ManifestProduct.protocol` and `CatalogProduct.protocol`; the version a manifest `protocol` range or a catalog version `protocol` range must cover; the name of the generated file `protocol-v1.2.schema.json`. |
 | `JSON_RPC_VERSION`      | `'2.0'`           | string                  | `jsonrpc` member of every message.                                                                                                                                                                                                                                    |
 | `MANIFEST_FORMAT`       | `'synaplug/1'`    | string                  | `format` field of a manifest (a literal).                                                                                                                                                                                                                             |
 | `CATALOG_FORMAT`        | `1`               | number                  | `format` field of a `catalog.json` feed (a literal).                                                                                                                                                                                                                  |
@@ -41,8 +41,8 @@ In the code, "core" names the host and "plugin" names the connector (`CORE_REQUE
 
 `SYNAPLUG_PROTOCOL_API` is a semantic version. Its major is `SYNAPLUG_PROTOCOL`; its minor is
 bumped by every compatible addition (comment of `SYNAPLUG_PROTOCOL_API` in `protocol.ts`). Protocol
-1.1 is therefore protocol number `1`, API version `1.1.0`, and is compatible with API version
-`1.0.0` in the sense of the [compatibility rule](#compatibility-rule).
+1.2 is therefore protocol number `1`, API version `1.2.0`, and is compatible with API versions
+`1.1.0` and `1.0.0` in the sense of the [compatibility rule](#compatibility-rule).
 
 > **Unspecified.** The meaning of the patch component of `SYNAPLUG_PROTOCOL_API` is not defined.
 > The code has only ever used `.0`.
@@ -62,7 +62,7 @@ The host sends the protocol number and, since 1.1, its protocol API version:
   the host implements API version `1.0.0` (comment of `initializeParamsSchema`).
 - `families` lists family names, at most 16 strings of at most 64 characters, with no version.
 
-A request from a 1.1 host:
+A request from a 1.2 host:
 
 ```json
 {
@@ -71,7 +71,7 @@ A request from a 1.1 host:
   "method": "initialize",
   "params": {
     "protocol": 1,
-    "protocolVersion": "1.1.0",
+    "protocolVersion": "1.2.0",
     "product": { "id": "test-host", "api": "1.0.0", "version": "1.4.0" },
     "locale": "en",
     "families": ["ai.chat"],
@@ -160,12 +160,12 @@ so (its file hash is a placeholder):
 
 ## Family versions
 
-A family is a group of methods for one kind of service. Protocol 1.1 defines two families, both at
+A family is a group of methods for one kind of service. Protocol 1.2 defines two families, both at
 version `1`:
 
 | Family                            | Version | Methods                                                                                                                                                                                                   |
 | --------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ai.chat`                         | 1       | `ai.listModels`, `ai.testConnection`, `ai.probeModel`, `ai.chat`; since 1.1 `ai.generateImage`, `ai.editImage`                                                                                            |
+| `ai.chat`                         | 1       | `ai.listModels`, `ai.testConnection`, `ai.probeModel`, `ai.chat`; since 1.1 `ai.generateImage`, `ai.editImage`; since 1.2 `ai.chatWithEffort`                                                             |
 | `design.mockup` (`MOCKUP_FAMILY`) | 1       | `mockup.generate`, `mockup.edit`, `mockup.applyDesignSystem`, `mockup.newRemoteProject`, `mockup.recover`; since 1.1 `mockup.openTurn`, `mockup.importImage`, `mockup.testConnection`, `mockup.extension` |
 
 A manifest declares each family it implements in `capabilities` (`{ family, version, features? }`,
@@ -174,6 +174,8 @@ A manifest declares each family it implements in `capabilities` (`{ family, vers
 version the host serves for that name, ignores the others, and refuses the manifest with
 `no_known_family` when none is kept. Protocol 1.1 added methods to both families without changing
 their version: optional parts of a family are selected by `features`, not by the family version.
+Protocol 1.2 added `ai.chatWithEffort` without a feature: a connector advertises it in the
+`initialize` result (`extendedReasoningEffort`).
 
 | Family          | Features added in 1.1                                                                                         | Symbol                                          |
 | --------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
@@ -188,8 +190,8 @@ See [images.md](images.md) and [design-mockup.md](design-mockup.md) for the feat
 
 ## What protocol 1.1 adds to 1.0
 
-The table below is the complete difference between the two frozen copies,
-`test/frozen/protocol-v1.0.frozen.json` (API 1.0) and `test/frozen/protocol-v1.frozen.json`
+The table below is the complete difference between two frozen copies,
+`test/frozen/protocol-v1.0.frozen.json` (API 1.0) and `test/frozen/protocol-v1.1.frozen.json`
 (API 1.1). Nothing was removed, no closed list changed, and no message gained a required field.
 The method lists `CORE_NOTIFICATIONS`, `PLUGIN_REQUESTS` and `PLUGIN_NOTIFICATIONS` are unchanged.
 
@@ -218,6 +220,59 @@ Version 1.1 also changed the meaning of two existing manifest fields, without ch
 schema: `permissions.storage` is informational only (a connector is always given its own data
 folder), and `products` narrows `protocol` instead of being the only compatibility rule.
 
+## What protocol 1.2 adds to 1.1
+
+The table below is the complete difference between `test/frozen/protocol-v1.1.frozen.json` (API 1.1)
+and `test/frozen/protocol-v1.frozen.json` (API 1.2). Nothing was removed, no closed list changed, and
+no message gained a required field. The manifest, the notifications and the requests of the connector
+are unchanged.
+
+| Kind           | Addition                  | Where                              | Proposal                                                        |
+| -------------- | ------------------------- | ---------------------------------- | --------------------------------------------------------------- |
+| Request        | `ai.chatWithEffort`       | `CORE_REQUESTS`, family `ai.chat`  | [0001](../proposals/0001-reasoning-effort.md)                   |
+| Optional field | `reportedReasoningEffort` | `ai.chatWithEffort` result         | [pull request 22](https://github.com/synaplug/synaplug/pull/22) |
+| Optional field | `extendedReasoningEffort` | `initialize` result                | [0001](../proposals/0001-reasoning-effort.md)                   |
+| Optional field | `reasoningEffortLevels`   | `ai.listModels` result, `models[]` | [0001](../proposals/0001-reasoning-effort.md)                   |
+| Optional field | `evidence`                | `ai.listModels` result, `models[]` | [0002](../proposals/0002-model-evidence.md)                     |
+
+### Moving to 1.2
+
+A 1.1 peer keeps working with a 1.2 peer, in both directions, with no change. Nothing has to be
+migrated at once.
+
+| Host | Connector | What happens                                                                                             |
+| ---- | --------- | -------------------------------------------------------------------------------------------------------- |
+| 1.1  | 1.2       | The host drops the new members and keeps using `ai.chat` and the capabilities.                           |
+| 1.2  | 1.1       | Nothing is advertised: the host does not send `ai.chatWithEffort`, and reads the capabilities as before. |
+| 1.2  | 1.2       | The host can ask for any listed level, and tells what is known about a model from what is estimated.     |
+
+For a connector:
+
+1. Update `@synaplug/protocol` and `@synaplug/sdk`. Keep `"protocol": "^1.1.0"` in the manifest as long
+   as the connector still serves a 1.1 host. `^1.2.0` excludes 1.1 hosts, and nothing in 1.2 requires it.
+2. To offer explicit levels, implement `chatWithEffort` and give `reasoningEffortLevels` for each
+   model. Return the level the provider reports in `reportedReasoningEffort`: the SDK fails the call
+   when it differs from the request.
+3. To say what is known, add `evidence`. Leave out what is not known, instead of repeating the
+   estimates of `capabilities`. The SDK lowers `capabilities` to what the evidence allows.
+
+For a host:
+
+1. Update `@synaplug/protocol` and `@synaplug/host`. A host that gives `protocol` in its own
+   description (`ManifestProduct.protocol`) to `@synaplug/host` changes it to `1.2.0` or leaves it out.
+2. Call `ai.listModels` in the session before `ai.chatWithEffort`, and again after
+   `connections.changed`. Show the failure when a level is refused, and do not retry with another one.
+   Present a level as confirmed only when `reportedReasoningEffort` equals it.
+3. When an entry has `evidence`, read it with `evidenceSupport` and `evidenceLimit` instead of the
+   capabilities.
+
+To go back, reinstall the previous versions: the messages of 1.2 leave nothing behind in a 1.1 peer. A
+host that stored evidence or levels ignores them.
+
+An implementation that reads the JSON Schema files changes the name of the protocol file, from
+`protocol-v1.1.schema.json` to `protocol-v1.2.schema.json`. The package ships only the file of its own
+version.
+
 ## Compatibility rule
 
 An older peer validates every message against its own schemas, and a message that fails them is a
@@ -230,7 +285,7 @@ fault (header of `protocol.ts`). Two facts make additions possible:
   which the caller can handle.
 
 From this, the header of `protocol.ts` states the rule, and `protocolCompat.test.ts` enforces it
-against the frozen 1.0 copy:
+against the frozen 1.0 and 1.1 copies:
 
 | Change                                                                                                                | Compatible | Reason                                                                           |
 | --------------------------------------------------------------------------------------------------------------------- | ---------- | -------------------------------------------------------------------------------- |
@@ -248,19 +303,19 @@ against the frozen 1.0 copy:
 
 ### What the test checks
 
-`protocolCompat.test.ts` loads `test/frozen/protocol-v1.0.frozen.json`, whose JSON Schemas
-(draft 2020-12, generated from the 1.0 zod schemas) stand for an older peer, and runs them with
-ajv. It checks that:
+`protocolCompat.test.ts` loads `test/frozen/protocol-v1.0.frozen.json` and
+`test/frozen/protocol-v1.1.frozen.json`, whose JSON Schemas (draft 2020-12, generated from the zod
+schemas of these versions) stand for older peers, and runs them with ajv. It checks that:
 
-1. no 1.0 method disappears: each of the four 1.0 method lists is contained in the current one;
-2. for every 1.0 request (params and result) and notification, walking both JSON Schemas path by
+1. no 1.0 or 1.1 method disappears: each of their four method lists is contained in the current one;
+2. for every 1.0 and 1.1 request (params and result) and notification, walking both JSON Schemas path by
    path, at every path present in both: `enum` is unchanged, `const` is unchanged, and `required`
    gains no field;
 3. the manifest gains no required field (only this part of the walk applies to the manifest);
 4. sample 1.0 messages (`initialize` params and result, `ai.listModels` result, `ai.chat` params
    and result, `ai.probeModel` result) pass the current schemas and the 1.0 oracle;
-5. sample 1.1 messages that use the new fields pass the current schemas and the 1.0 oracle with no
-   error;
+5. sample 1.1 messages that use the new fields pass the current schemas and the 1.0 oracle, and sample
+   1.2 messages pass the current schemas and both oracles, with no error;
 6. the oracle refuses a model entry whose `sources` has a key outside the 1.0 list, as the current
    schema does;
 7. a 1.0 manifest stays valid for the 1.0 oracle and for `readManifest`; a manifest that uses
@@ -358,27 +413,28 @@ that the keys of `NOTIFICATION_SCHEMAS` are exactly `CORE_NOTIFICATIONS` and
 The procedure for a change:
 
 1. A compatible addition (one that passes `protocolCompat.test.ts`) is frozen by rewriting the
-   current copy: run the test with the environment variable `SYNAPLUG_FREEZE=write`, which writes
+   current copy, once the copy of the previous minor version is kept beside it as an oracle: run the test with the environment variable `SYNAPLUG_FREEZE=write`, which writes
    the snapshot to `protocol-v1.frozen.json` before comparing. The minor of
    `SYNAPLUG_PROTOCOL_API` is bumped.
 2. A breaking change bumps the major version (see the box under
    [Protocol number and protocol API version](#protocol-number-and-protocol-api-version)).
 
-The two copies have different roles:
+The copies have different roles:
 
 | File                                    | Content                        | Role                                                                                                                                                            |
 | --------------------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `test/frozen/protocol-v1.0.frozen.json` | The 1.0 snapshot.              | The oracle of `protocolCompat.test.ts`. It is never rewritten.                                                                                                  |
-| `test/frozen/protocol-v1.frozen.json`   | The current snapshot, API 1.1. | The reference of `protocolFreeze.test.ts`, rewritten with `SYNAPLUG_FREEZE=write`. Also compared with `schemas/protocol-v1.1.schema.json` by `schemas.test.ts`. |
+| `test/frozen/protocol-v1.0.frozen.json` | The 1.0 snapshot.              | An oracle of `protocolCompat.test.ts`. It is never rewritten.                                                                                                   |
+| `test/frozen/protocol-v1.1.frozen.json` | The 1.1 snapshot.              | An oracle of `protocolCompat.test.ts`. It is never rewritten.                                                                                                   |
+| `test/frozen/protocol-v1.frozen.json`   | The current snapshot, API 1.2. | The reference of `protocolFreeze.test.ts`, rewritten with `SYNAPLUG_FREEZE=write`. Also compared with `schemas/protocol-v1.2.schema.json` by `schemas.test.ts`. |
 
 > **Known limitation.** The freeze compares JSON Schemas, so it does not see a change to a bound
 > that is only a zod refinement or custom check: the 25 MiB image bound (`imageBytesSchema`), the
 > total image sizes, the serialized sizes of the `design.mockup` objects, the 32-key bound of
-> `extraSources`, and the path and name rules of the manifest. See
+> `extraSources`, the distinct levels of `reasoningEffortLevels`, and the path and name rules of the manifest. See
 > [limits.md](limits.md#bounds-that-the-json-schemas-do-not-carry).
 
 > **Known limitation.** The current copy is named `protocol-v1.frozen.json` while it holds API
-> 1.1. The file name does not change with the minor version.
+> 1.2. The file name does not change with the minor version.
 
 The update feed format is not part of the snapshot. Its rule is different: `catalogSchema` is
 strict, and a new shape of `catalog.json` goes through `format + 1` (`CATALOG_FORMAT`), which older
@@ -387,10 +443,10 @@ hosts refuse without applying anything (header of `feed/catalog.ts`). `schemas.t
 
 ## npm package version
 
-The package `@synaplug/protocol` is at version `1.1.0`. Its version follows the protocol API
+The package `@synaplug/protocol` is at version `1.2.0`. Its version follows the protocol API
 version: the major and minor of the package are those of `SYNAPLUG_PROTOCOL_API`, and the patch
 is used for fixes to the package that do not change the protocol (documentation, typings,
-helpers, the reference peer). A package `1.1.x` therefore implements protocol API `1.1.0`, and a
+helpers, the reference peer). A package `1.2.x` therefore implements protocol API `1.2.0`, and a
 compatible protocol addition is released as a new minor of the package.
 
 > **Unspecified.** No test checks that the package version and `SYNAPLUG_PROTOCOL_API` agree.
