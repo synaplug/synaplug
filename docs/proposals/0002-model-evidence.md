@@ -1,9 +1,9 @@
-# 0000: Partial model evidence and adapter support
+# 0002: Partial model evidence and adapter support
 
 | Field          | Value                                                      |
 | -------------- | ---------------------------------------------------------- |
-| Number         | 0000 (assigned by a maintainer)                            |
-| Status         | Draft                                                      |
+| Number         | 0002                                                       |
+| Status         | Accepted                                                   |
 | Authors        | @aergalant                                                 |
 | Discussion     | [Issue 11](https://github.com/synaplug/synaplug/issues/11) |
 | Compatibility  | Compatible                                                 |
@@ -98,4 +98,12 @@ None for this change. Two subjects are left to later proposals: removing the man
 
 ## Decision
 
-Pending maintainer review.
+Accepted on 2026-12-17 by @aergalant, for the maintainers.
+
+Reasons:
+
+- A 1.1 entry cannot separate what a model does from what its connector carries. It also needs a number for a limit that nobody knows.
+- The change is a compatible addition: one optional member in a model entry. Existing messages, behavior and guarantees stay the same, so the review period of compatible additions applies.
+- The interoperability tests pass with the published peers, in both directions, on Node.js 22, 24 and 26. The results are in the README of the [prototype](https://github.com/synaplug/synaplug/pull/20).
+
+The target version is 1.2.0, the same as [proposal 0001](0001-reasoning-effort.md). The prototype applies both and tests the rule that links them: evidence that denies adjustable effort wins over the list of levels.
