@@ -23,10 +23,10 @@ index 656d5e8..9a5e221 100644
          );
        return result;
 diff --git a/packages/protocol/src/protocol.ts b/packages/protocol/src/protocol.ts
-index 54f20c5..292d824 100644
+index 54f20c5..aff5c80 100644
 --- a/packages/protocol/src/protocol.ts
 +++ b/packages/protocol/src/protocol.ts
-@@ -996,6 +996,77 @@ export const chatWithEffortParamsSchema = chatParamsSchema.extend({
+@@ -996,6 +996,100 @@ export const chatWithEffortParamsSchema = chatParamsSchema.extend({
  /** Inferred type of {@link chatWithEffortParamsSchema}. */
  export type ChatWithEffortParams = z.infer<typeof chatWithEffortParamsSchema>;
  
@@ -70,6 +70,8 @@ index 54f20c5..292d824 100644
 +});
 +/** Inferred type of {@link modelEvidenceSchema}. */
 +export type ModelEvidence = z.infer<typeof modelEvidenceSchema>;
++/** The members of {@link ModelEvidence} that say whether a feature exists. */
++export type EvidenceFeature = Exclude<keyof ModelEvidence['native'], 'contextWindow' | 'maxOutput'>;
 +
 +/**
 + * Protocol 1.2: whether a feature can be used, from both layers of evidence.
@@ -77,11 +79,32 @@ index 54f20c5..292d824 100644
 + */
 +export function evidenceSupport(
 +  { native, adapter }: ModelEvidence,
-+  feature: Exclude<keyof ModelEvidence['native'], 'contextWindow' | 'maxOutput'>,
++  feature: EvidenceFeature,
 +): 'yes' | 'no' | 'unknown' {
 +  const model = native[feature]?.value;
 +  if (model === false || adapter[feature] === false) return 'no';
 +  return model && adapter[feature] ? 'yes' : 'unknown';
++}
++
++/**
++ * Protocol 1.2: the evidence with the findings of the host, such as the
++ * `observed` verdicts of a probe. A finding replaces the fact about the model. A
++ * success also affirms an adapter member that is missing, never one that is
++ * `false`. The evidence received is not changed.
++ */
++export function evidenceWithFindings(
++  { native, adapter }: ModelEvidence,
++  findings: Partial<Record<EvidenceFeature, 'yes' | 'no' | 'unknown'>>,
++  source: 'detected' | 'manual',
++): ModelEvidence {
++  const next = { native: { ...native }, adapter: { ...adapter } };
++  for (const [key, verdict] of Object.entries(findings)) {
++    if (verdict === 'unknown') continue;
++    const feature = key as EvidenceFeature;
++    next.native[feature] = { value: verdict === 'yes', source };
++    if (verdict === 'yes') next.adapter[feature] ??= true;
++  }
++  return next;
 +}
 +
 +/**
@@ -104,7 +127,7 @@ index 54f20c5..292d824 100644
  /** A model of an `ai.listModels` result. */
  export const modelEntrySchema = z.object({
    /**
-@@ -1022,10 +1093,21 @@ export const modelEntrySchema = z.object({
+@@ -1022,10 +1116,21 @@ export const modelEntrySchema = z.object({
      .max(32)
      .refine((levels) => new Set(levels).size === levels.length, 'duplicate level')
      .optional(),

@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import {
   evidenceLimit,
   evidenceSupport,
+  evidenceWithFindings,
   modelEvidenceSchema,
 } from '../dist/next/packages/protocol/dist/index.js';
 
@@ -65,6 +66,28 @@ describe.each(flags)('%s', (flag) => {
           flag,
         ),
       ).toBe('unknown');
+  });
+});
+
+test('a finding of the host replaces the model layer, never a refusal of the adapter', () => {
+  for (const native of [undefined, true, false])
+    for (const adapter of [undefined, true, false]) {
+      const evidence = {
+        native:
+          native === undefined ? {} : { tools: { value: native, source: 'declared' as const } },
+        adapter: adapter === undefined ? {} : { tools: adapter },
+      };
+      const before = structuredClone(evidence);
+      const read = (tools: 'yes' | 'no' | 'unknown') =>
+        evidenceSupport(evidenceWithFindings(evidence, { tools }, 'manual'), 'tools');
+      expect(read('yes')).toBe(adapter === false ? 'no' : 'yes');
+      expect(read('no')).toBe('no');
+      expect(read('unknown')).toBe(evidenceSupport(evidence, 'tools'));
+      expect(evidence).toEqual(before);
+    }
+  expect(evidenceWithFindings({ native: {}, adapter: {} }, { tools: 'no' }, 'manual')).toEqual({
+    native: { tools: { value: false, source: 'manual' } },
+    adapter: {},
   });
 });
 

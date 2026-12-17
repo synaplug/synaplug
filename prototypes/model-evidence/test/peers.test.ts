@@ -6,7 +6,11 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi 
 import { RPC_ERRORS } from '@synaplug/protocol';
 import { connectionId, openRaw, openSession, startProvider } from '../peers/harness.js';
 import { entry, legacy, models } from '../peers/models.js';
-import { evidenceLimit, evidenceSupport } from '../dist/next/packages/protocol/dist/index.js';
+import {
+  evidenceLimit,
+  evidenceSupport,
+  evidenceWithFindings,
+} from '../dist/next/packages/protocol/dist/index.js';
 import type { Session } from '../dist/next/packages/host/dist/index.js';
 
 let provider: Awaited<ReturnType<typeof startProvider>>;
@@ -125,6 +129,17 @@ describe('malformed evidence', () => {
     },
   );
 
+  test('from a connector with the SDK: the list fails, the session goes on', async () => {
+    const bad = entry('bad', { native: {}, adapter: { maxOutput: 0 } });
+    const session = await open('proposed', 'proposed', settings([...models, bad]));
+    // The error does not say which of the models is wrong.
+    await expect(list(session)).rejects.toMatchObject({
+      code: RPC_ERRORS.INTERNAL_ERROR,
+      message: 'result out of contract for ai.listModels',
+    });
+    expect(await session.call('ai.testConnection', { connectionId })).toEqual({ state: 'ok' });
+  });
+
   test('a member of a later version is dropped and the rest is kept', async () => {
     const later = {
       native: { vision: { ...declared, observedAt: 1 }, audio: declared },
@@ -136,6 +151,35 @@ describe('malformed evidence', () => {
       native: { vision: declared },
       adapter: {},
     });
+  });
+});
+
+describe('the findings of the host', () => {
+  test('a probe completes the evidence, except where the connector refuses', async () => {
+    const observed = {
+      tools: 'yes',
+      forcedToolChoice: 'unknown',
+      vision: 'yes',
+      usage: true,
+      reasoning: true,
+      durationsMs: {},
+    };
+    const probe = { capabilities: { ...models[0]!.capabilities, tools: 'yes' }, observed };
+    const session = await open('proposed', 'proposed', { ...settings(), probe });
+    const read = async (model: string) => {
+      const { evidence } = (await list(session)).find((m) => m.id === model)!;
+      const { observed } = await session.call('ai.probeModel', { connectionId, model });
+      const { tools, forcedToolChoice, vision } = observed!;
+      const all = evidenceWithFindings(evidence!, { tools, forcedToolChoice, vision }, 'detected');
+      // `streaming` is true in the 1.1 capabilities of the probe. That is not a finding.
+      return (['tools', 'forcedToolChoice', 'vision', 'streaming'] as const).map((feature) =>
+        evidenceSupport(all, feature),
+      );
+    };
+    expect(await read('unknown')).toEqual(['yes', 'unknown', 'yes', 'unknown']);
+    expect(await read('image-input')).toEqual(['yes', 'unknown', 'no', 'unknown']);
+    // The host saw the tools work: its finding replaces what the connector believed.
+    expect(await read('no-tools')).toEqual(['yes', 'unknown', 'yes', 'unknown']);
   });
 });
 
@@ -219,16 +263,28 @@ describe('the 1.1 fields next to the evidence', () => {
     expect(evidenceSupport(newer!.evidence!, 'vision')).toBe('no');
   });
 
-  test('a host that does not know a limit sends the 1.1 value as an estimate, or no view', async () => {
+  test('the view of the host in ai.chat needs a number for each limit', async () => {
     const session = await open('proposed', 'proposed', settings());
     const values = { ...models[0]!.capabilities, contextWindow: undefined };
     await expect(
       session.call('ai.chat', chat('plain', undefined, { values, sources: {} })),
     ).rejects.toMatchObject({ code: RPC_ERRORS.INVALID_PARAMS });
     expect(provider.inferences).toEqual([]);
-    const view = { values: models[0]!.capabilities, sources: { contextWindow: 'default' } };
-    await session.call('ai.chat', chat('plain', undefined, view));
-    await session.call('ai.chat', chat('plain'));
-    expect(provider.inferences).toHaveLength(2);
   });
+
+  test.each([
+    ['published', 'published'],
+    ['published', 'proposed'],
+    ['proposed', 'published'],
+    ['proposed', 'proposed'],
+  ] as const)(
+    '%s host, %s connector: an estimated limit or no view are both valid',
+    async (host, connector) => {
+      const session = await open(host, connector, settings());
+      const view = { values: models[0]!.capabilities, sources: { contextWindow: 'default' } };
+      await session.call('ai.chat', chat('plain', undefined, view));
+      await session.call('ai.chat', chat('plain'));
+      expect(provider.inferences).toHaveLength(2);
+    },
+  );
 });

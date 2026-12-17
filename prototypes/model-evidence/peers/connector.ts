@@ -11,6 +11,7 @@ import {
   type ChatResult,
   type ListModelsResult,
   type PluginContext,
+  type ProbeModelResult,
 } from '@synaplug/sdk';
 
 async function infer(
@@ -37,6 +38,9 @@ definePlugin({
       },
       async testConnection() {
         return { state: 'ok' };
+      },
+      async probeModel(ctx) {
+        return ctx.settings.probe as ProbeModelResult;
       },
       chat: (ctx, { model, request }, tools) =>
         infer(ctx, 'ai.chat', model, request.reasoningEffort, tools),
