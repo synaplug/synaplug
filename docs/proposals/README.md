@@ -44,7 +44,8 @@ merged into this folder to preserve the reasoning.
 
 ## Index
 
-| Number | Title                                                                | Status   | Version |
-| ------ | -------------------------------------------------------------------- | -------- | ------- |
-| 0001   | [Negotiate reasoning effort identifiers](0001-reasoning-effort.md)   | Accepted | 1.2.0   |
-| 0002   | [Partial model evidence and adapter support](0002-model-evidence.md) | Accepted | 1.2.0   |
+| Number | Title                                                                       | Status   | Version |
+| ------ | --------------------------------------------------------------------------- | -------- | ------- |
+| 0001   | [Negotiate reasoning effort identifiers](0001-reasoning-effort.md)          | Accepted | 1.2.0   |
+| 0002   | [Partial model evidence and adapter support](0002-model-evidence.md)        | Accepted | 1.2.0   |
+| 0003   | [Report the reasoning effort the provider applied](0003-reported-effort.md) | Accepted | 1.2.0   |
