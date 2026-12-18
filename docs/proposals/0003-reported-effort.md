@@ -1,14 +1,14 @@
 # 0003: Report the reasoning effort the provider applied
 
-| Field          | Value                                                           |
-| -------------- | --------------------------------------------------------------- |
-| Number         | 0003                                                            |
-| Status         | Accepted                                                        |
-| Authors        | @aergalant                                                      |
-| Discussion     | [Pull request 21](https://github.com/synaplug/synaplug/pull/21) |
-| Compatibility  | Compatible                                                      |
-| Target version | 1.2.0                                                           |
-| Implementation | [Pull request 21](https://github.com/synaplug/synaplug/pull/21) |
+| Field          | Value                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------- |
+| Number         | 0003                                                                                                    |
+| Status         | Implemented                                                                                             |
+| Authors        | @aergalant                                                                                              |
+| Discussion     | [Pull request 21](https://github.com/synaplug/synaplug/pull/21)                                         |
+| Compatibility  | Compatible                                                                                              |
+| Target version | 1.2.0                                                                                                   |
+| Implementation | [Pull request 21](https://github.com/synaplug/synaplug/pull/21), released in `@synaplug/protocol` 1.2.0 |
 
 ## Summary
 
