@@ -1,14 +1,14 @@
 # 0001: Negotiate reasoning effort identifiers
 
-| Field          | Value                                                           |
-| -------------- | --------------------------------------------------------------- |
-| Number         | 0001                                                            |
-| Status         | Accepted                                                        |
-| Authors        | Synaplug contributors                                           |
-| Discussion     | [Issue 15](https://github.com/synaplug/synaplug/issues/15)      |
-| Compatibility  | Compatible                                                      |
-| Target version | 1.2.0                                                           |
-| Implementation | [Pull request 21](https://github.com/synaplug/synaplug/pull/21) |
+| Field          | Value                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------- |
+| Number         | 0001                                                                                                    |
+| Status         | Implemented                                                                                             |
+| Authors        | Synaplug contributors                                                                                   |
+| Discussion     | [Issue 15](https://github.com/synaplug/synaplug/issues/15)                                              |
+| Compatibility  | Compatible                                                                                              |
+| Target version | 1.2.0                                                                                                   |
+| Implementation | [Pull request 21](https://github.com/synaplug/synaplug/pull/21), released in `@synaplug/protocol` 1.2.0 |
 
 ## Summary
 
